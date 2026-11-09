@@ -74,7 +74,7 @@
     const name = m => (labels && labels[m]) || m;
     const base = SILHOUETTE.map(d => `<path class="bs-base" d="${d}"/><path class="bs-base" d="${d}" ${MIRROR}/>`).join("");
     const muscles = list.map(z => {
-      const on = z.m === selected, lv = levels ? levels[z.m] || 0 : null;
+      const on = [].concat(selected || []).includes(z.m), lv = levels ? levels[z.m] || 0 : null;
       const half = z.d.map(d => `<path d="${d}"/>`).join("") + (z.lines || []).map(d => `<path class="fib" d="${d}"/>`).join("");
       const extra = lv === null ? "" : ` lv-${lv}`, lvName = lv === null ? "" : ": " + ((o.levelNames && o.levelNames[lv]) || "уровень " + lv);
       return `<g class="mz${on ? " on" : ""}${extra}" data-m="${z.m}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(name(z.m) + lvName)}"><title>${esc(name(z.m) + lvName)}</title>` +
@@ -82,7 +82,7 @@
     }).join("");
     // Подписи: слева — к точке на левой половине фигуры, справа — к зеркальной точке на правой половине.
     const callouts = o.compact ? "" : ["l", "r"].map(side => layout(list.filter(z => z.side === side)).map(({ x: z, y }) => {
-      const on = z.m === selected, ax = FX + (side === "l" ? z.a[0] : 200 - z.a[0]), ay = FY + z.a[1];
+      const on = [].concat(selected || []).includes(z.m), ax = FX + (side === "l" ? z.a[0] : 200 - z.a[0]), ay = FY + z.a[1];
       const tx = side === "l" ? 8 : W - 8, lx = side === "l" ? 100 : W - 100;
       const lines = wrap(name(z.m), 13);
       const text = lines.map((t, i) => `<tspan x="${tx}" dy="${i ? 14 : 0}">${esc(t)}</tspan>`).join("");

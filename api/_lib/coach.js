@@ -6,6 +6,7 @@ const NEED_DAYS = 7;           // столько дней без трениро�
 const LOW_ADHERENCE = 50;      // меньше этого процента от недельной цели считается низкой регулярностью
 const NOTE_MAX = 1000;
 const ROW_LIMIT = 20000;
+const WEIGHT_LIMIT = 400;      // столько замеров видит сам клиент: изменение веса у него и у тренера считается по одному списку
 
 function install(k) {
   const { route, HttpError, bad, needUser, V } = k;
@@ -28,15 +29,15 @@ function install(k) {
   async function loadResults(ctx, clientIds) {
     const out = { workouts: new Map(), weights: new Map() };
     if (!clientIds.length) return out;
-    const from = V.dayStr(ctx.todayNum - WEEKS * 7 + 1), wFrom = V.dayStr(ctx.todayNum - 90);
+    const from = V.dayStr(ctx.todayNum - WEEKS * 7 + 1);
     const w = await ctx.db.query(
       `SELECT user_id, day::text AS day, program, title, base_points, bonus_points FROM workouts
        WHERE user_id = ANY($1::uuid[]) AND day >= $2::date AND day <= $3::date ORDER BY day DESC LIMIT ${ROW_LIMIT}`, [clientIds, from, V.dayStr(ctx.todayNum + 1)]);
     w.forEach(r => { if (!out.workouts.has(r.user_id)) out.workouts.set(r.user_id, []); out.workouts.get(r.user_id).push({ day: r.day, program: r.program, title: r.title, points: Number(r.base_points) + Number(r.bonus_points) }); });
     const m = await ctx.db.query(
       `SELECT user_id, value, measured_on::text AS day FROM measurements
-       WHERE user_id = ANY($1::uuid[]) AND kind = 'weight' AND measured_on >= $2::date ORDER BY measured_on ASC LIMIT ${ROW_LIMIT}`, [clientIds, wFrom]);
-    m.forEach(r => { if (!out.weights.has(r.user_id)) out.weights.set(r.user_id, []); out.weights.get(r.user_id).push({ day: r.day, value: Number(r.value) }); });
+       WHERE user_id = ANY($1::uuid[]) AND kind = 'weight' ORDER BY measured_on DESC LIMIT ${ROW_LIMIT}`, [clientIds]);
+    m.forEach(r => { if (!out.weights.has(r.user_id)) out.weights.set(r.user_id, []); const list = out.weights.get(r.user_id); if (list.length < WEIGHT_LIMIT) list.unshift({ day: r.day, value: Number(r.value) }); });
     return out;
   }
 
@@ -54,13 +55,13 @@ function install(k) {
       if (last === null || n > last) last = n;
     });
     const adherence = targetDays ? Math.min(100, Math.round(w7 / targetDays * 100)) : null;
-    let weightNow = null, weightDelta = null;
+    // Изменение веса от первого замера к последнему, с датой первого: то же число и та же подпись, что у самого клиента.
+    let weightNow = null, weightDelta = null, weightSince = null;
     if (weights.length) {
       weightNow = weights[weights.length - 1].value;
-      const old = weights.filter(x => todayNum - V.dayNum(x.day) >= 28).pop() || weights[0];
-      if (old && old !== weights[weights.length - 1]) weightDelta = Math.round((weightNow - old.value) * 10) / 10;
+      if (weights.length > 1) { weightDelta = Math.round((weightNow - weights[0].value) * 10) / 10; weightSince = weights[0].day; }
     }
-    return { workouts7: w7, workouts28: w28, points28: p28, lastWorkout: last === null ? null : V.dayStr(last), daysSince: last === null ? null : todayNum - last, adherence, weekly, weeklyPoints: points, weightNow, weightDelta };
+    return { workouts7: w7, workouts28: w28, points28: p28, lastWorkout: last === null ? null : V.dayStr(last), daysSince: last === null ? null : todayNum - last, adherence, weekly, weeklyPoints: points, weightNow, weightDelta, weightSince };
   }
 
   const flagsFor = (l, s, lastMsg) => {

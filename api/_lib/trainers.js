@@ -19,7 +19,7 @@ function install(k) {
   const roleOf = (l, uid) => (l.client_id === uid ? "client" : "trainer");
   const linkOut = (l, uid) => {
     const role = roleOf(l, uid);
-    return { id: Number(l.id), role, status: l.status, with: { name: role === "client" ? l.trainer_name : l.client_name }, shareGoals: !!l.share_goals, shareResults: !!l.share_results, note: l.note, createdAt: l.created };
+    return { id: Number(l.id), role, status: l.status, with: role === "client" ? { id: l.trainer_id, name: l.trainer_name } : { name: l.client_name }, shareGoals: !!l.share_goals, shareResults: !!l.share_results, note: l.note, createdAt: l.created };
   };
 
   // ---- заявка тренера ----

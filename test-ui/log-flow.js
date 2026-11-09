@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const ROOT = path.join(__dirname, "..");
 
-function boot({ state, routes, ui } = {}) {
+function boot({ state, own, routes, ui } = {}) {
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => "<script>" + fs.readFileSync(path.join(ROOT, src), "utf8").replace(/<\/script>/g, "<\\/script>") + "</script>");
   const errors = [], vc = new VirtualConsole(), calls = [];
@@ -13,6 +13,7 @@ function boot({ state, routes, ui } = {}) {
     w.scrollTo = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null;
     w.localStorage.setItem("fitwatch.ui", JSON.stringify(ui || { mode: "pro", onboarded: true, welcomeOff: true }));
     if (state !== undefined) w.localStorage.setItem("fitwatch.v1", typeof state === "string" ? state : JSON.stringify(state));
+    if (own !== undefined) { w.localStorage.setItem("fitwatch.who", USER.id); w.localStorage.setItem("fitwatch.v1.u." + USER.id, typeof own === "string" ? own : JSON.stringify(own)); } // данные уже вошедшего
     w.fetch = async (u, init) => {
       init = init || {};
       const U = new URL(u, "http://localhost"), method = init.method || "GET", body = init.body ? JSON.parse(init.body) : undefined;
@@ -32,7 +33,8 @@ const go = async (w, h, ms = 40) => { w.location.hash = h; await tick(ms); };
 const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
 const submit = (w, f) => f.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
-const stateOf = w => JSON.parse(w.localStorage.getItem("fitwatch.v1"));
+const rawOf = w => { const who = w.localStorage.getItem("fitwatch.who"); return w.localStorage.getItem(who ? "fitwatch.v1.u." + who : "fitwatch.v1"); };
+const stateOf = w => JSON.parse(rawOf(w));
 const pad = n => String(n).padStart(2, "0");
 const dayStr = off => { const d = new Date(Date.now() - off * 86400000); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const UID = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
@@ -47,7 +49,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
   {
     const { w, errors } = boot({});
     await tick(60);
-    ok(/Записать тренировку/.test(text(w, "main")) && !!$(w, 'main a[href="#/stats"]'), "на главной есть «Записать тренировку» и «Моя статистика»");
+    ok(/Запись тренировки/.test(text(w, "main .rec-card")) && $(w, "main .rec-card").getAttribute("href") === "#/log" && !/Моя статистика/.test(text(w, "main")), "на главной карточка «Запись тренировки», ведёт на запись; строки «Моя статистика» нет");
     await go(w, "#/log");
     ok(/Запись тренировки/.test(text(w, "h1")) && !!$(w, "#lblank") && !$(w, "#lrepeat"), "экран старта: «Начать свою тренировку», повторять пока нечего");
     click(w, $(w, "#lblank")); await tick(20);
@@ -76,7 +78,26 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     const empty = boot({}); await tick(60); await go(empty.w, "#/log"); click(empty.w, $(empty.w, "#lblank")); await tick(10);
     type(empty.w, $(empty.w, "#lsearch"), "присед"); await tick(10); click(empty.w, $(empty.w, "#lres [data-add]")); await tick(10);
     click(empty.w, $(empty.w, "#lfinish"));
-    ok(/Запиши хотя бы один подход/.test(text(empty.w, "#lfin")), "завершение без подходов: просьба записать хотя бы один");
+    ok(/Подходы не записаны/.test(text(empty.w, "#lfin")) && !!$(empty.w, "#lplan") && !!$(empty.w, "#lnone") && !!$(empty.w, "#lback"), "завершение без подходов: панель с тремя выходами, а не тупик");
+    click(empty.w, $(empty.w, "#lback")); ok(text(empty.w, "#lfin") === "", "«Вернуться» убирает панель");
+    // пауза: часы стоят, время паузы в тренировку не входит
+    { click(empty.w, $(empty.w, "#lpause")); const t0 = text(empty.w, "#lclock"); await tick(1200);
+      ok(text(empty.w, "#lpause") === "Продолжить" && text(empty.w, "#lclock") === t0 && !!stateOf(empty.w).draft.pausedAt, "пауза: часы стоят на " + t0 + ", кнопка «Продолжить»");
+      click(empty.w, $(empty.w, "#lpause")); const d1 = stateOf(empty.w).draft;
+      ok(text(empty.w, "#lpause") === "Пауза" && !d1.pausedAt && d1.pausedMs >= 1000, "после «Продолжить» время паузы записано: " + d1.pausedMs + " мс"); }
+    // «Записать как в плане»: подсказки становятся подходами, открывается вопрос про минуты
+    click(empty.w, $(empty.w, "#lfinish")); click(empty.w, $(empty.w, "#lplan")); await tick(20);
+    ok(!!$(empty.w, "#lmin") && stateOf(empty.w).draft.items[0].sets[0].reps === "10", "«Записать как в плане»: повторы 10 вписаны, спрашивает минуты");
+    // «Закончить без записи»: тренировка закрыта, тупика нет
+    { const e2 = boot({}); await tick(60); await go(e2.w, "#/log"); click(e2.w, $(e2.w, "#lblank")); await tick(10);
+      type(e2.w, $(e2.w, "#lsearch"), "присед"); await tick(10); click(e2.w, $(e2.w, "#lres [data-add]")); await tick(10);
+      click(e2.w, $(e2.w, "#lfinish")); click(e2.w, $(e2.w, "#lnone")); await tick(40);
+      ok(!stateOf(e2.w).draft && stateOf(e2.w).sessions.length === 0 && e2.w.location.hash === "#/programs", "«Закончить без записи» у своей тренировки: черновик закрыт, ничего не посчитано");
+      const e3 = boot({}); await tick(60); await go(e3.w, "#/log/start/d1"); await tick(20);
+      click(e3.w, $(e3.w, "#lfinish")); ok(/Подходы не записаны/.test(text(e3.w, "#lfin")), "день программы с серыми подсказками: завершение даёт панель, а не молчит");
+      click(e3.w, $(e3.w, "#lnone")); await tick(40);
+      ok(!stateOf(e3.w).draft && stateOf(e3.w).log.length === 1 && stateOf(e3.w).log[0].d === "d1" && e3.w.location.hash === "#/", "«Закончить без записи» у дня программы: день отмечен, тренировка закрыта");
+      ok(e2.errors.length === 0 && e3.errors.length === 0, "нет ошибок скриптов: " + e2.errors.concat(e3.errors).join("; ")); }
     // завершение
     click(w, $(w, "#lfinish")); await tick(10);
     ok(!!$(w, "#lmin") && +$(w, "#lmin").value >= 1, "завершение: спрашивает, сколько минут заняло");
@@ -105,8 +126,8 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(/Дерево, \d+ подходов/.test(text(w, "#mcap")) && $$(w, ".mz.picked").length >= 1, "нажатие на мышцу: уровень и число подходов");
     click(w, $(w, '.stat-figs .mz[data-m="calves"]'));
     ok(/нагрузки за этот период не было/.test(text(w, "#mcap")), "у не работавшей мышцы честно сказано, что нагрузки не было");
-    ok(/Грудь и трицепс/.test(text(w, "main")) && $$(w, 'main a[href^="#/session/"]').length === 1, "в истории есть эта тренировка со ссылкой");
-    click(w, $(w, 'main a[href^="#/session/"]')); await tick(30);
+    ok(/Грудь и трицепс/.test(text(w, "main")) && $$(w, 'main a[href^="#/session/"]:not(.back)').length === 1, "в истории есть эта тренировка со ссылкой");
+    click(w, $(w, 'main a[href^="#/session/"]:not(.back)')); await tick(30);
     ok(/Грудь и трицепс/.test(text(w, "h1")) && !/Тренировка записана/.test(text(w, "main")), "из истории открывается итог без поздравления");
 
     // 3. Повторить тренировку: подсказки из прошлой, потом удаление
@@ -117,7 +138,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     await go(w, "#/session/" + stateOf(w).sessions[0].id);
     click(w, $(w, "#ldel")); await tick(30);
     ok(stateOf(w).sessions.length === 0 && /Статистика/.test(text(w, "h1")), "запись удалена");
-    ok(stateOf(w).log.length === 1 && !stateOf(w).log[0].sid, "у отметки дня снята привязка: она снова считается тренировкой сама");
+    ok(stateOf(w).log.length === 0, "вместе с записью ушли отметка дня и баллы: день не остаётся висеть");
   }
 
   // 4. Черновик переживает перезагрузку страницы
@@ -194,7 +215,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(/Пока нет тренировок/.test(text(e.w, "main")) && !$(e.w, ".stat-figs") && $$(e.w, ".kpis3 .kv")[0].textContent === "0", "пустая статистика: приглашение записать первую");
     for (const bad of [{ sessions: "строка" }, { sessions: [null, 5, { id: 1 }, { id: "x", date: "плохо", items: [] }, { id: "ok", date: dayStr(0), items: [{ ex: "squat", name: "П", sets: [{ reps: "много", kg: -5 }] }] }] }, { sessions: [{ id: "a", date: dayStr(0), items: [{ ex: "squat", name: "П", sets: [{ reps: 5, kg: 1e9 }] }], durationSec: -100 }] }, { draft: { id: 5 } }, { draft: { id: "d", startedAt: 1, items: [null, { ex: "x", name: "Y", sets: "нет" }] } }]) {
       const b = boot({ state: bad }); await tick(60); await go(b.w, "#/stats"); await go(b.w, "#/log"); await go(b.w, "#/");
-      ok(b.errors.length === 0 && /Привет/.test(text(b.w, "h1")), "испорченные данные " + JSON.stringify(bad).slice(0, 50) + ": приложение работает " + b.errors.join(" | "));
+      ok(b.errors.length === 0 && /Fit Watch/.test(text(b.w, "h1")), "испорченные данные " + JSON.stringify(bad).slice(0, 50) + ": приложение работает " + b.errors.join(" | "));
     }
     const lim = boot({ state: { sessions: [{ id: "a", date: dayStr(0), durationSec: 60, title: "Т", items: [{ ex: "squat", name: "П", sets: [{ reps: 5, kg: 1e9 }] }] }] } }); await tick(60);
     await go(lim.w, "#/stats");
@@ -203,12 +224,13 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
 
   // 8. Отправка на сервер, повтор без сети, подгрузка на новом устройстве
   {
-    let up = false, posted = [], serverSessions = [];
+    let up = false, posted = [], serverSessions = [], serverDays = [];
     const routes = (m, p, b) => {
       if (p === "/api/me" && m === "GET") return ME;
-      if (p === "/api/sessions" && m === "POST") { if (!up) return { status: 0 }; posted.push(b); return { status: 201, body: { id: b.id } }; }
+      if (p === "/api/sessions" && m === "POST") { if (!up) return { status: 0 }; posted.push(b); serverSessions.push({ id: b.id, date: b.day, durationSec: b.durationSec, title: b.title, items: b.items }); return { status: 201, body: { id: b.id } }; }
       if (p.startsWith("/api/sessions") && m === "GET") return { status: 200, body: { items: serverSessions } };
-      if (p === "/api/workouts" && m === "POST") return { status: 201, body: { bonus: 0 } };
+      if (p.startsWith("/api/workouts") && m === "GET") return { status: 200, body: { items: serverDays } };
+      if (p === "/api/workouts" && m === "POST") { serverDays.push({ day: b.day, program: b.program, dayId: b.dayId, title: b.title, points: 20, bonus: 0 }); return { status: 201, body: { bonus: 0 } }; }
     };
     const a = boot({ routes }); await tick(80);
     await go(a.w, "#/log"); click(a.w, $(a.w, "#lblank")); await tick(10);
@@ -218,8 +240,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(a.calls.filter(c => c.path === "/api/sessions" && c.method === "POST").length === 1 && stateOf(a.w).sessions[0].pending === true, "сервер не ответил: тренировка помечена «ждёт отправки»");
     ok(/ждёт отправки на сервер/.test(text(a.w, "main")), "и на странице тренировки об этом сказано");
     up = true;
-    const saved = a.w.localStorage.getItem("fitwatch.v1");
-    const b = boot({ state: saved, routes }); await tick(150);
+    const b = boot({ own: rawOf(a.w), routes }); await tick(150);
     ok(posted.length === 1 && !stateOf(b.w).sessions[0].pending, "при следующем открытии отправлена и пометка снята");
     const body = posted[0];
     ok(/^[0-9a-f-]{36}$/.test(body.id) && body.items[0].ex === "squat" && body.items[0].sets[0].reps === 5 && body.items[0].sets[0].kg === 100 && body.durationSec >= 60 && /^\d{4}-\d{2}-\d{2}$/.test(body.day) && !("pending" in body) && !("tonnage" in body), "на сервер уходит только нужное: id, день, длительность, упражнения и подходы (тоннаж считает сервер)");
@@ -231,9 +252,10 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(cs.length === 2 && cs.some(s => s.title === "С другого телефона") && cs.filter(s => s.id === body.id).length === 1, "на новом устройстве подтянута тренировка с сервера, дубль не создан");
     // удаление тоже уходит на сервер
     let deleted = null;
-    const d = boot({ state: { sessions: [sess(88, 0, "Удаляемая", [{ ex: "squat", name: "П", sets: [{ reps: 5, kg: 50 }] }], 600)] }, routes: (m, p, bb) => { if (m === "DELETE" && p.startsWith("/api/sessions/")) { deleted = p; return { status: 200, body: { ok: true } }; } return routes(m, p, bb); } }); await tick(150);
+    serverSessions = [sess(88, 0, "Удаляемая", [{ ex: "squat", name: "П", sets: [{ reps: 5, kg: 50 }] }], 600)];
+    const d = boot({ own: { sessions: serverSessions }, routes: (m, p, bb) => { if (m === "DELETE" && p.startsWith("/api/workouts?day=")) { deleted = p; return { status: 200, body: { ok: true } }; } return routes(m, p, bb); } }); await tick(150);
     await go(d.w, "#/session/" + UID(88)); click(d.w, $(d.w, "#ldel")); await tick(40);
-    ok(deleted === "/api/sessions/" + UID(88), "удаление записи уходит на сервер");
+    ok(deleted === "/api/workouts?day=" + dayStr(0), "удаление единственной записи дня уходит на сервер вместе с днём");
   }
 
   // 9. Отправка тренеру в чат
@@ -297,8 +319,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
   {
     const { w } = boot({ state: {} }); await tick(60);
     await go(w, "#/", 80);
-    ok(!!$(w, ".card.today") && /Сегодня по плану/.test(text(w, ".card.today")) && /День 1/.test(text(w, ".card.today")) && /\d+ мин/.test(text(w, ".card.today")) && /упражнени/.test(text(w, ".card.today")), "на главной карточка «Сегодня по плану»: день, число упражнений, время");
-    ok(!!$(w, '.card.today a[href^="#/log/start/"]') && !!$(w, '.card.today a[href^="#/d/start/"]'), "из неё можно открыть день или сразу записать подходы");
+    ok(!$(w, ".card.today"), "на главной карточки «Сегодня по плану» нет: день открывается в «Тренировках»");
     const done = boot({ state: { log: [{ date: dayStr(0), p: "start", d: "d1", points: 20, t: "x" }] } }); await tick(60);
     await go(done.w, "#/", 80);
     ok(!$(done.w, ".card.today"), "если сегодня тренировка уже есть, карточки «Сегодня» нет");
@@ -323,39 +344,27 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(!$(w, ".coach-note"), "за год совета нет: он только про свежую нагрузку");
   }
 
-  // 12. Путь: ступень решает, что на главной; всё связано цепочкой каталог → запись → статистика → совет
+  // 12. Плашки «Начинаю / Тренируюсь / Расту» убраны полностью (ТЗ): ни на главной, ни в профиле
   {
     const lite = { mode: "lite", onboarded: true, welcomeOff: true };
     const { w } = boot({ state: {}, ui: lite }); await tick(60);
     await go(w, "#/", 80);
-    ok(!!$(w, ".stage-ask") && $$(w, ".stage-ask [data-stage]").length === 3, "новому человеку на главной вопрос «С чего начнём?» с тремя ответами");
-    ok(/Начинаю/.test(text(w, ".stg.on")) && /нащупай/.test(text(w, ".path-text")) && $(w, ".card.path a.btn").getAttribute("href") === "#/library", "ступень 1: главное действие — выбрать мышцу и нащупать её");
-    ok(!!$(w, "details.more") && !$(w, "details.more").open, "на ступени 1 второстепенное лежит в закрытом «Ещё разделы»");
-    ok(!JSON.parse(w.localStorage.getItem("fitwatch.ui")).stage, "пока человек не ответил, ступень в настройках не выбрана");
-    click(w, $(w, '.stage-ask [data-stage="3"]')); await tick(60);
-    ok(!$(w, ".stage-ask") && JSON.parse(w.localStorage.getItem("fitwatch.ui")).stage === 3, "ответ «Давно тренируюсь» сохранён, вопрос исчез");
-    ok(/Расту/.test(text(w, ".stg.on")) && !$(w, "details.more"), "ступень 3: главная целиком, без «Ещё»");
+    ok(!$(w, ".stage-ask") && !$(w, ".card.path") && !$(w, ".stg") && !$(w, "details.more"), "на главной нет вопроса про ступень, плашек «Начинаю / Тренируюсь / Расту» и «Ещё разделов»");
     await go(w, "#/profile", 80);
-    ok(/Моя ступень: 3/.test(text(w, "main")) && $$(w, '[data-stage]').length === 3, "в профиле ступень видна и меняется");
-    click(w, $(w, '[data-stage="1"]')); await tick(60);
-    ok(/Моя ступень: 1/.test(text(w, "main")) && /Сейчас выбрано: 1/.test(text(w, "main")), "без тренировок человек сам может выбрать ступень ниже");
+    ok(!/Моя ступень/.test(text(w, "main")) && !$(w, "[data-stage]") && !$(w, ".stg") && !/Тренируюсь|Расту/.test(text(w, "main")), "в профиле плашек ступеней тоже нет");
   }
   {
     const lite = { mode: "lite", onboarded: true, welcomeOff: true };
     const log3 = [3, 2, 1].map(o => ({ date: dayStr(o), p: "start", d: "d" + (4 - o), points: 20, t: "x" }));
     const { w } = boot({ state: { log: log3 }, ui: lite }); await tick(60);
     await go(w, "#/", 80);
-    ok(/Тренируюсь/.test(text(w, ".stg.on")) && /записывай подходы/.test(text(w, ".path-text")) && $(w, ".card.path a.btn").getAttribute("href") === "#/log", "после трёх тренировок ступень 2 растёт сама: теперь записывай подходы");
-    ok(!$(w, ".stage-ask"), "вопрос не задаётся тому, кто уже тренируется");
-    await go(w, "#/profile", 80); click(w, $(w, '[data-stage="1"]')); await tick(60);
-    ok(/Моя ступень: 2/.test(text(w, "main")), "выбранная ступень ниже заработанной не опускает: заработанное остаётся");
-    await go(w, "#/", 80);
+    ok(!$(w, ".stg") && !$(w, ".card.path"), "после трёх тренировок плашек ступеней на главной по-прежнему нет");
     const s2 = boot({ state: { log: log3, sessions: [sess(70, 1, "Грудь", [{ ex: "db_bench", name: "Жим", sets: [{ reps: 8, kg: 30 }] }], 1800)] }, ui: lite }); await tick(60);
     await go(s2.w, "#/", 80);
-    ok(/с записью подходов 1/.test(text(s2.w, ".path-text")) && $(s2.w, ".card.path a.btn").getAttribute("href") === "#/stats", "со ступенью 2 и записью: путь ведёт в статистику, видно, сколько до «Расту»");
+    ok(!$(s2.w, ".card.path") && !$(s2.w, ".path-text"), "с записью подходов путь на главной тоже не показывается");
     const pro = boot({ state: { log: log3 }, ui: { mode: "pro", onboarded: true, welcomeOff: true } }); await tick(60);
     await go(pro.w, "#/", 80);
-    ok(!$(pro.w, "details.more"), "в Pro всё на виду, «Ещё разделы» нет");
+    ok(!$(pro.w, "details.more") && !$(pro.w, ".tiles"), "в Pro «Ещё разделов» и плиток программ на главной нет");
   }
   {
     const { w } = boot({ state: {} }); await tick(60);

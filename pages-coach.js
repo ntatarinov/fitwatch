@@ -8,7 +8,8 @@
   const DISCLAIMER = "Тренер не ставит диагнозы и не назначает лечение. При боли, травмах и болезнях сначала обратитесь к врачу.";
   const errText = r => (r.error === "offline" ? "Сервер недоступен" : r.error);
   const FLAG = { reply: ["Ждёт ответа", "info"], inactive: ["Давно не тренировался", "warn"], low: ["Низкая регулярность", "warn"] };
-  const ui = { filter: "all", q: "" };
+  const ui = { filter: "all", q: "", view: "clients", showF: false };
+  const VIEWS = [["clients", "Клиенты"], ["programs", "Программы"], ["analytics", "Аналитика"]];
   P._coachDemo = () => ({ world: demoWorld, client: demoClient }); // для проверок
 
   async function gate(FW, title) {
@@ -52,7 +53,7 @@
       const adherence = r.target && res ? Math.min(100, Math.round(w7 / r.target * 100)) : null;
       const wt = (r.weights || []);
       const stats = res ? { workouts7: w7, workouts28: w28, points28: w28 * 20, lastWorkout: lastAgo === null ? null : ds(today - lastAgo), daysSince: lastAgo, adherence, weekly: w, weeklyPoints: w.map(n => n * 20),
-        weightNow: wt.length ? wt[wt.length - 1] : null, weightDelta: wt.length > 1 ? Math.round((wt[wt.length - 1] - wt[0]) * 10) / 10 : null } : null;
+        weightNow: wt.length ? wt[wt.length - 1] : null, weightDelta: wt.length > 1 ? Math.round((wt[wt.length - 1] - wt[0]) * 10) / 10 : null, weightSince: wt.length > 1 ? ds(today - 80) : null } : null;
       const flags = [];
       if (active) {
         if (r.fromClient) flags.push("reply");
@@ -88,7 +89,10 @@
         recent: s.lastWorkout ? Array.from({ length: Math.min(6, s.workouts28) }, (_, i) => ({ day: ds(Math.floor(Date.parse(s.lastWorkout) / 86400000) - i * 2), title: ["День 1: круговая", "День 2: ноги", "Растяжка", "День 3: верх"][i % 4], program: "plan", points: [25, 20, 10, 20][i % 4] })) : [] } : null,
       trainerNote: "", lastMessage: c.lastMessage, flags: c.flags };
   }
-  const demoBanner = (back) => `<div class="card demo-banner"><b>Пример кабинета</b><p class="muted">Клиенты и цифры выдуманы, чтобы показать, как выглядит рабочее место тренера. Кнопки действий в примере отключены.</p><a class="btn ghost-btn tiny-btn" href="${back}">Закрыть пример</a></div>`;
+  // «Закрыть пример» выводит туда, откуда пример открыли, а не на заранее заданный экран.
+  const inDemo = h => /^#\/(coach\/demo|client\/demo-)/.test(h);
+  const demoBanner = FW => `<div class="card demo-banner"><b>Пример кабинета</b><p class="muted">Клиенты и цифры выдуманы, чтобы показать, как выглядит рабочее место тренера. Кнопки действий в примере отключены.</p><a class="btn ghost-btn tiny-btn" href="${FW.esc(FW.leaveHref(inDemo))}">Закрыть пример</a></div>`;
+
 
   // ---------- все клиенты ----------
   P.coach = async function (FW, arg) {
@@ -98,7 +102,7 @@
     const r = demo ? { ok: true, data: demoWorld().overview } : await acc.coachOverview();
     if (FW.stale(nav)) return;
     if (!r.ok) {
-      app.innerHTML = `<a class="back" href="#/trainers">← Тренеры</a><h1>Клиенты</h1><div class="card"><p class="muted">${r.status === 403 ? "Кабинет доступен подтверждённым тренерам. Подать заявку можно в разделе «Тренеры»." : esc(errText(r))}</p>${r.status === 403 ? '<a class="btn" href="#/trainers">К тренерам</a>' : ""}</div>`;
+      app.innerHTML = `<h1>Клиенты</h1><div class="card"><p class="muted">${r.status === 403 ? "Кабинет доступен подтверждённым тренерам. Подать заявку можно в Профиле: «Мой тренер» → «Стать тренером»." : esc(errText(r))}</p>${r.status === 403 ? '<a class="btn" href="#/trainers">К тренерам</a>' : ""}</div>`;
       return;
     }
     const d = r.data, t = d.totals;
@@ -110,31 +114,45 @@
     const FILTERS = [["all", "Все", active.length], ["attention", "Внимание", t.needAttention], ["training", "Тренируются", t.activeThisWeek], ["locked", "Нет доступа", t.hiddenResults]];
     const pass = c => (ui.filter === "attention" ? c.flags.length > 0 : ui.filter === "training" ? !!(c.stats && c.stats.workouts7 > 0) : ui.filter === "locked" ? !c.stats : true) && (!ui.q || c.name.toLowerCase().includes(ui.q.toLowerCase()));
 
+    // Строка клиента: кто, как идёт прогресс (вес, иначе давность тренировки), график недель. Нет согласия — замок, цифр нет.
+    const progressText = c => { const s = c.stats; if (!s) return "Результаты скрыты"; if (s.weightDelta !== null && s.weightDelta !== undefined) return "Вес: " + window.Stats.fmtChange(window.Units.weightOut(s.weightDelta), window.Units.weightUnit(), s.weightSince); return sinceText(s); };
     const card = c => {
       const s = c.stats;
-      return `<div class="card client">
-        <a class="cl-main" href="#/client/${c.linkId}"><span class="avatar">${esc(initials(c.name))}</span>
-          <span class="cl-tx"><b>${esc(c.name)}</b><span class="muted">${esc(sinceText(s))}${c.goal ? " · " + esc(goalLabel(c.goal)) : ""}</span></span>
-          ${s && s.adherence !== null ? `<span class="adh ${s.adherence >= 70 ? "ok" : s.adherence >= 50 ? "mid" : "low"}" title="Регулярность за неделю">${s.adherence}%</span>` : ""}</a>
-        ${s ? `<div class="cl-bars">${window.Charts.bars(s.weekly.map((v, i) => ({ label: ddmm(d.team.weekStarts[i]), value: v })), { small: true, label: "Тренировки по неделям: " + s.weekly.join(", ") })}<span class="muted tiny">${s.workouts7} за 7 дн. · ${s.workouts28} за 28</span></div>`
-          : `<div class="cl-lock">${ic("user", 16)}<span class="muted tiny">Клиент не открыл результаты${c.shareGoals ? "" : " и цели"}. Попросите в чате.</span></div>`}
-        ${c.flags.length ? `<div class="flags">${flagChips(c.flags, esc)}</div>` : ""}
-        <div class="cl-act"><a class="btn tiny-btn" href="#/client/${c.linkId}">Дашборд</a>${demo ? '<button class="ghost tiny-btn" type="button" disabled>Чат</button>' : `<a class="btn ghost-btn tiny-btn" href="#/chat/${c.linkId}">Чат</a>`}</div></div>`;
+      return `<div class="card client"><a class="cl-main" href="#/client/${c.linkId}"><span class="avatar">${esc(initials(c.name))}</span>
+          <span class="cl-tx"><b>${esc(c.name)}</b><span class="muted">${esc(progressText(c))}</span></span>
+          ${s ? `<span class="cl-bars" title="Тренировки по неделям">${window.Charts.spark(s.weekly, { w: 60, h: 24, label: "Тренировки по неделям: " + s.weekly.join(", ") })}</span>` : `<span class="cl-lock" title="Клиент не открыл результаты">${ic("lock", 18)}</span>`}<span class="chev" aria-hidden="true">›</span></a>
+        <div class="cl-act">${demo ? `<button class="ghost cl-chat" type="button" disabled aria-label="Чат">${ic("chat", 18)}</button>` : `<a class="btn ghost-btn cl-chat" href="#/chat/${c.linkId}" aria-label="Чат: ${esc(c.name)}">${ic("chat", 18)}</a>`}</div>
+        ${c.flags.length ? `<div class="flags">${flagChips(c.flags, esc)}</div>` : ""}</div>`;
     };
     const list = active.filter(pass).sort(cmp);
-    app.innerHTML = `<a class="back" href="#/trainers">← Тренеры</a><h1>Клиенты</h1>${demo ? demoBanner("#/trainers") : ""}
-      <p class="muted">Сводка по всем вашим клиентам. Цифры только у тех, кто открыл результаты.</p>
-      <div class="kpis">${kpi(t.active, "Активных клиентов", t.requested ? "+" + plural(t.requested, "новый запрос", "новых запроса", "новых запросов") : "")}${kpi(t.withResults ? t.activeThisWeek + " из " + t.withResults : "—", "Тренировались за 7 дней", t.hiddenResults ? plural(t.hiddenResults, "клиент", "клиента", "клиентов") + " без доступа" : "")}${kpi(adh, "Регулярность", "от недельной цели")}${kpi(t.needAttention, "Нужно внимание", "ждут ответа или давно не тренировались", t.needAttention ? "warn" : "")}</div>
-      <div class="card"><div class="row"><b>Тренировки клиентов по неделям</b><span class="muted tiny">${t.workouts7} за 7 дн.</span></div>${weekBars(d.team.weekly, d.team.weekStarts)}</div>
+    const row = (href, icon, title, sub) => `<a class="card row-link" href="${href}"><span class="oi">${ic(icon, 22)}</span><div class="rl-tx"><b>${title}</b><div class="muted">${sub}</div></div><span class="chev" aria-hidden="true">›</span></a>`;
+    // Тренер назначает тренировку в карточке клиента: здесь выбор клиента и материалы, а не вторая копия конструктора.
+    const programsView = `<h2>Назначить тренировку</h2>${active.length ? active.map(c => `<a class="card row-link" href="#/client/${c.linkId}"><span class="avatar">${esc(initials(c.name))}</span><div class="rl-tx"><b>${esc(c.name)}</b><div class="muted">${c.goal ? esc(goalLabel(c.goal)) : "Открыть карточку клиента"}</div></div><span class="chev" aria-hidden="true">›</span></a>`).join("") : '<div class="card"><p class="muted">Назначать пока некому: активных клиентов нет.</p></div>'}
+      <h2>Материалы</h2>${row("#/programs", "activity", "Готовые программы", "Планы и разбор техники")}${row("#/library", "dumbbell", "Каталог упражнений", "По мышцам, оборудованию и уровню")}${row("#/machines", "book", "Тренажёры", "Настройка и техника")}${demo ? "" : row("#/premium", "diamond", "Расширенные программы", "Программы на 4–8 недель")}`;
+    const analyticsView = `<div class="kpis">${kpi(t.active, "Активных клиентов", t.requested ? "+" + plural(t.requested, "новый запрос", "новых запроса", "новых запросов") : "")}${kpi(t.withResults ? t.activeThisWeek + " из " + t.withResults : "—", "Тренировались за 7 дней", t.hiddenResults ? plural(t.hiddenResults, "клиент", "клиента", "клиентов") + " без доступа" : "")}${kpi(adh, "Регулярность", "от недельной цели")}${kpi(t.needAttention, "Нужно внимание", "ждут ответа или давно не тренировались", t.needAttention ? "warn" : "")}</div>
+      <div class="card"><div class="row"><b>Тренировки клиентов по неделям</b><span class="muted tiny">${t.workouts7} за 7 дн.</span></div>${weekBars(d.team.weekly, d.team.weekStarts)}</div>`;
+    const focus = list.find(c => c.stats) || null, fs = focus && focus.stats;
+    const ovTile = (icon, l, v) => `<div class="ov"><span>${icon}</span><small>${l}</small><b>${v}</b></div>`;
+    const overview = focus ? `<div class="card ov-card"><b>Обзор: ${esc(focus.name)}</b><div class="ovs">${ovTile(window.Icons.solid("dumbbell", 22), "Тренировки", fs.workouts28 + " / 28 дн.")}${ovTile(ic("activity", 22), "Регулярность", fs.adherence === null ? "—" : fs.adherence + "%")}${ovTile(ic("scale", 22), "Вес", fs.weightNow ? window.Units.fmtWeight(fs.weightNow) : "—")}${ovTile(ic("calendar", 22), "Последняя", fs.lastWorkout ? ddmm(fs.lastWorkout) : "—")}</div></div>` : "";
+    const clientsView = `<div class="srch"><input id="cq" type="search" placeholder="Поиск клиента" value="${esc(ui.q)}" maxlength="60" aria-label="Поиск клиента"><button type="button" class="sq-btn" id="cfbtn" aria-label="Фильтры" aria-expanded="${ui.showF || ui.filter !== "all"}">${ic("sliders", 22)}</button></div>
+      <div class="chips" id="cfilters" ${ui.showF || ui.filter !== "all" ? "" : "hidden"}>${FILTERS.map(f => `<button type="button" class="ghost ${ui.filter === f[0] ? "on" : ""}" data-f="${f[0]}">${f[1]}${f[2] ? ` <span class="cnt">${f[2]}</span>` : ""}</button>`).join("")}</div>
+      <div class="mini-kpis"><div><b>${ic("users", 20)}${t.active}</b><small>Клиентов</small></div><div><b>${ic("activity", 20)}${adh}</b><small>Активность</small></div><div><b>${ic("alert", 20)}${t.needAttention}</b><small>Внимание</small></div></div>
       ${requests.length ? `<h2>Новые запросы (${requests.length})</h2>${requests.map(c => `<div class="card"><div class="row"><div><b>${esc(c.name)}</b>${c.request ? `<div class="muted tiny">«${esc(c.request)}»</div>` : ""}</div><div class="cl-act"><button data-act="accept" data-id="${c.linkId}" type="button" ${demo ? "disabled" : ""}>Принять</button><button class="ghost" data-act="decline" data-id="${c.linkId}" type="button" ${demo ? "disabled" : ""}>Отклонить</button></div></div></div>`).join("")}` : ""}
-      <h2>Мои клиенты</h2>
-      ${active.length ? `<div class="chips" id="cfilters">${FILTERS.map(f => `<button type="button" class="ghost ${ui.filter === f[0] ? "on" : ""}" data-f="${f[0]}">${f[1]}${f[2] ? ` <span class="cnt">${f[2]}</span>` : ""}</button>`).join("")}</div>
-        <input id="cq" type="search" placeholder="Найти клиента по имени" value="${esc(ui.q)}" maxlength="60" style="width:100%;margin-bottom:6px" aria-label="Поиск клиента">
-        <div id="clist">${list.map(card).join("") || '<div class="card"><p class="muted">Нет клиентов с такими условиями.</p></div>'}</div>`
-        : '<div class="card"><p class="muted">Пока нет активных клиентов. Клиенты находят вас в разделе «Тренеры»; запрос можно отправить с тарифом «Персональный тренер».</p></div>'}
+      ${active.length ? `<div id="clist">${list.map(card).join("") || '<div class="card"><p class="muted">Нет клиентов с такими условиями.</p></div>'}</div>`
+        : '<div class="card"><p class="muted">Пока нет активных клиентов. Клиенты находят вас в Профиле, в «Моём тренере»; запрос можно отправить с тарифом «Персональный тренер».</p></div>'}
+      <button type="button" class="make-btn" id="cmake">${ic("calendar", 22)}<span>Создать программу</span>${ic("right", 20)}</button>
+      ${overview}`;
+    app.innerHTML = `${demo ? '<a class="back" href="#/trainers">← Мой тренер</a>' : ""}<div class="role-head"><span class="avatar xl">${esc(initials(demo ? "Пример" : (acc.state.user && acc.state.user.name) || "Т"))}</span><div class="rh-tx"><h1>Клиенты</h1><p>Управляйте своими клиентами и их прогрессом</p></div><button type="button" class="rh-ic" id="cbell" aria-label="Нужно внимание: ${t.needAttention}">${ic("bell", 24)}${t.needAttention ? `<i class="rh-badge">${t.needAttention}</i>` : ""}</button><a class="rh-ic" href="#/profile" aria-label="Настройки">${ic("gear", 24)}</a></div>${demo ? demoBanner(FW) : ""}
+      <div class="pill-tabs" id="cviews" role="group" aria-label="Разделы кабинета">${VIEWS.map(v => `<button type="button" class="${ui.view === v[0] ? "on" : ""}" data-v="${v[0]}" aria-pressed="${ui.view === v[0]}">${v[1]}</button>`).join("")}</div>
+      ${ui.view === "programs" ? programsView : ui.view === "analytics" ? analyticsView : clientsView}
       ${ended.length ? `<details class="card"><summary><b>Завершённые (${ended.length})</b></summary>${ended.map(c => `<div class="row" style="margin-top:10px"><span>${esc(c.name)}</span><a class="btn ghost-btn tiny-btn" href="#/chat/${c.linkId}">Переписка</a></div>`).join("")}</details>` : ""}
       <p class="muted tiny">${DISCLAIMER}</p>`;
     if (!demo) app.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => { await acc.linkAction(b.dataset.id, b.dataset.act); P.coach(FW); });
+    const bell = document.getElementById("cbell"), fbtn = document.getElementById("cfbtn"), mk = document.getElementById("cmake");
+    if (bell) bell.onclick = () => { ui.view = "clients"; ui.filter = "attention"; P.coach(FW, arg); };
+    if (fbtn) fbtn.onclick = () => { ui.showF = !ui.showF; document.getElementById("cfilters").hidden = !(ui.showF || ui.filter !== "all"); };
+    if (mk) mk.onclick = () => { ui.view = "programs"; P.coach(FW, arg); };
+    app.querySelectorAll("#cviews [data-v]").forEach(b => b.onclick = () => { ui.view = b.dataset.v; P.coach(FW, arg); });
     app.querySelectorAll("#cfilters [data-f]").forEach(b => b.onclick = () => { ui.filter = b.dataset.f; P.coach(FW, arg); });
     const q = document.getElementById("cq");
     if (q) q.oninput = () => {
@@ -167,8 +185,8 @@
     const active = c.status === "active";
     const lock = what => `<div class="card lockcard"><span class="lk">${ic("user", 20)}</span><div><b>Клиент не открыл ${what}</b><p class="muted">Попросите открыть доступ в чате: клиент включает его сам и может отозвать в любой момент.</p>${demo ? "" : `<a class="btn ghost-btn tiny-btn" href="#/chat/${c.linkId}">Написать клиенту</a>`}</div></div>`;
     const target = g && g.days ? g.days : null;
-    const delta = s && s.weightDelta !== null ? (s.weightDelta > 0 ? "+" : "") + s.weightDelta + " кг за период" : "";
-    app.innerHTML = `<a class="back" href="${home}">← Клиенты</a>${demo ? demoBanner(home) : ""}
+    const delta = s && s.weightDelta !== null ? window.Stats.fmtChange(window.Units.weightOut(s.weightDelta), window.Units.weightUnit(), s.weightSince) : "";
+    app.innerHTML = `<a class="back" href="${home}">← Клиенты</a>${demo ? demoBanner(FW) : ""}
       <div class="cl-head"><span class="avatar big">${esc(initials(c.name))}</span><div><h1>${esc(c.name)}</h1><div class="muted tiny">${active ? "Клиент с " + esc(ddmm(c.since)) : c.status === "ended" ? "Работа завершена" : "Запрос ждёт ответа"}</div></div></div>
       ${b.flags.length ? `<div class="flags">${flagChips(b.flags, esc)}</div>` : ""}
       <div class="consent"><span class="chip-c ${b.shareGoals ? "on" : ""}">${b.shareGoals ? "Цели открыты" : "Цели закрыты"}</span><span class="chip-c ${b.shareResults ? "on" : ""}">${b.shareResults ? "Результаты открыты" : "Результаты закрыты"}</span></div>
@@ -176,7 +194,7 @@
       ${!active ? `<div class="card"><p class="muted">${c.status === "ended" ? "Работа завершена: данные клиента больше не показываются." : "Примите запрос на странице «Клиенты», чтобы открыть дашборд."}</p></div>` : ""}
       ${active && s ? `<div class="kpis">${kpi(target ? s.workouts7 + " / " + target : s.workouts7, "Тренировок за 7 дней", target ? "регулярность " + s.adherence + "%" : "цель не открыта")}${kpi(s.workouts28, "Тренировок за 28 дней", s.lastWorkout ? "последняя " + ddmm(s.lastWorkout) : "пока нет")}${kpi(s.points28, "Баллов за 28 дней", "")}${kpi(s.weightNow !== null ? s.weightNow + " кг" : "—", "Вес сейчас", delta)}</div>
         <div class="card"><div class="row"><b>Тренировки по неделям</b>${target ? `<span class="muted tiny">цель ${plural(target, "тренировка", "тренировки", "тренировок")} в неделю</span>` : ""}</div>${window.Charts.bars(ser.weekly.map((v, i) => ({ label: ddmm(ser.weekStarts[i]), value: v })), { target, label: "Тренировки по неделям" })}</div>
-        <div class="card"><b>Вес</b>${ser.weight.length ? window.Charts.line(ser.weight, "кг") : '<p class="muted">Замеров веса за 90 дней нет.</p>'}</div>` : ""}
+        <div class="card"><b>Вес</b>${ser.weight.length ? window.Charts.line(ser.weight.map(p => Object.assign({}, p, { value: window.Units.weightOut(p.value) })), window.Units.weightUnit()) : '<p class="muted">Замеров веса за 90 дней нет.</p>'}</div>` : ""}
       ${active && !s ? lock("результаты") : ""}
       ${active ? `<h2>Цели и ограничения</h2>${g ? `<div class="card"><p style="margin:0">${g.goal ? esc(goalLabel(g.goal)) : "Цель не указана"} · ${g.level ? esc(C.labelOf(C.LEVELS, g.level)) : "уровень не указан"}</p>
         <p class="muted" style="margin:6px 0 0">${g.days ? g.days + " дн. по " + g.minutes + " мин · " : ""}${g.place ? esc(PL.PLACES.find(x => x.id === g.place).label) : ""}</p>

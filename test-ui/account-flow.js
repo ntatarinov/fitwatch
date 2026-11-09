@@ -66,7 +66,8 @@ async function register(w, name, email, consent) {
   await go(a.w, "#/body");
   ok(/Войди, чтобы вести/.test(text(a.w, "main")), "«Мои данные» без входа предлагают войти");
 
-  // ---- 2. регистрация ----
+  // ---- 2. регистрация: из рейтинга, где попросили войти ----
+  await go(a.w, "#/rating");
   await register(a.w, "Алия", "aliya@test.kz", false);
   await until(() => /Нужно согласие/.test(text(a.w, "#acerr")));
   ok(/Нужно согласие/.test(text(a.w, "#acerr")) && a.w.Account.state.status === "anon", "регистрация без согласия отклонена");
@@ -75,7 +76,7 @@ async function register(w, name, email, consent) {
   ok(await until(() => /Пароль: от 8/.test(text(a.w, "#acerr"))), "короткий пароль: понятное сообщение сервера");
   $(a.w, "#acform").elements.password.value = "password-123";
   submit(a.w, $(a.w, "#acform"));
-  ok(await until(() => a.w.location.hash === "#/rating" && a.w.Account.state.status === "user"), "после регистрации: вход выполнен, открыт рейтинг");
+  ok(await until(() => a.w.location.hash === "#/rating" && a.w.Account.state.status === "user"), "после регистрации: вход выполнен, человек вернулся в рейтинг, где попросили войти");
   ok(await until(() => /Ты пока не участвуешь/.test(text(a.w, "main"))), "рейтинг: предложение участвовать");
   click(a.w, $(a.w, "#joinrate"));
   ok(await until(() => /Алия \(вы\)/.test(text(a.w, "#lb"))), "после включения участия имя видно в рейтинге");
@@ -87,7 +88,7 @@ async function register(w, name, email, consent) {
   await tick(80);
   await go(a.w, "#/rating");
   ok(await until(() => /20/.test(text(a.w, ".lb-row.me .pt")) && /1 трен/.test(text(a.w, ".lb-row.me"))), "в рейтинге у игрока 20 очков и 1 тренировка");
-  ok(/Бонус за серию/.test(text(a.w, "main")) && /\+5 к каждой тренировке начиная с третьей/.test(text(a.w, "main")) && /одного дня отдыха/.test(text(a.w, "main")), "правила бонусов и серии объяснены на странице так, как считает сервер");
+  ok(/Бонус за серию/.test(text(a.w, "main")) && /\+5 к каждой тренировке начиная с третьей/.test(text(a.w, "main")) && /двух дней отдыха/.test(text(a.w, "main")), "правила бонусов и серии объяснены на странице так, как считает сервер");
 
   // ---- 4. вес ----
   await go(a.w, "#/body/weight");
@@ -97,7 +98,7 @@ async function register(w, name, email, consent) {
   const week = a.w.eval("(function(){const d=new Date();d.setDate(d.getDate()-7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()");
   await addW("82", week); await addW("80.5", today);
   ok(await until(() => $$(a.w, "#bhist .card").length === 2), "вес: два замера в истории");
-  ok(!!$(a.w, "#bsum svg.chart") && /80\.5/.test(text(a.w, "#bsum")) && /-1\.5 кг/.test(text(a.w, "#bsum")), "вес: график и изменение −1,5 кг");
+  ok(!!$(a.w, "#bsum svg.chart") && /80\.5/.test(text(a.w, "#bsum")) && /−1,5\s+кг/.test(text(a.w, "#bsum")), "вес: график и изменение −1,5 кг");
   const fm = $(a.w, "#bform").elements; fm.value.value = "5"; submit(a.w, $(a.w, "#bform"));
   ok(await until(() => /Вес: от 30 до 300/.test(text(a.w, "#berr"))), "вес: неверное значение отклонено сервером");
   await go(a.w, "#/body/height");
@@ -105,6 +106,22 @@ async function register(w, name, email, consent) {
   ok(await until(() => /176/.test(text(a.w, "#bsum"))), "рост сохранён");
   const prof = (await db.query("SELECT weight_kg::float AS w, height_cm::float AS h FROM profiles p JOIN users u ON u.id = p.user_id WHERE u.email = 'aliya@test.kz'"))[0];
   ok(prof.w === 80.5 && prof.h === 176, "профиль на сервере хранит последние вес и рост");
+
+  // ---- 4б. единицы: на странице замеров фунты и футы, в базе всегда кг и см ----
+  a.w.Guide.setUnit("weight", "lb"); await go(a.w, "#/body/weight");
+  ok(await until(() => /177[.,]5/.test(text(a.w, "#bsum"))) && /фунт/.test(text(a.w, "#bsum")), "вес в фунтах: 80,5 кг показано как 177,5 фунт");
+  ok(/−3,3\s+фунт/.test(text(a.w, "#bsum")), "изменение −1,5 кг показано как −3,3 фунт");
+  const yday = a.w.eval("(function(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()");
+  await addW("180", yday);
+  const stored = (await db.query("SELECT value::float AS v FROM measurements m JOIN users u ON u.id = m.user_id WHERE u.email = 'aliya@test.kz' AND m.kind = 'weight' AND m.measured_on = $1::date", [yday]))[0];
+  ok(stored && stored.v === 81.6, "введено 180 фунт, в базе 81,6 кг: " + JSON.stringify(stored));
+  ok(await until(() => $$(a.w, "#bhist .card").length === 3) && /180/.test(text(a.w, "#bhist")), "в истории снова 180 фунт");
+  a.w.Guide.setUnit("height", "ft"); await go(a.w, "#/body/height");
+  ok(await until(() => /69/.test(text(a.w, "#bsum"))) && /дюйм/.test(text(a.w, "#bsum")), "рост в футах: 176 см показан как 69 дюйм");
+  const fh2 = $(a.w, "#bform").elements; fh2.value.value = "70"; fh2.day.value = yday; submit(a.w, $(a.w, "#bform")); await tick(120);
+  const storedH = (await db.query("SELECT value::float AS v FROM measurements m JOIN users u ON u.id = m.user_id WHERE u.email = 'aliya@test.kz' AND m.kind = 'height' AND m.measured_on = $1::date", [yday]))[0];
+  ok(storedH && storedH.v === 178, "введено 70 дюймов, в базе 178 см: " + JSON.stringify(storedH));
+  a.w.Guide.setUnit("weight", "kg"); a.w.Guide.setUnit("height", "cm");
 
   // ---- 5. второй игрок и порядок в рейтинге ----
   const b = openApp(db, "10.0.0.2");

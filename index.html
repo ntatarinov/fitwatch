@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F4F3F0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0C0C0F" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F2F3EF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B0C0A" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Тренировки с видео, питание с БЖУ, баллы, серия и тренеры в одном приложении.">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
@@ -12,9 +12,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="FitWatch">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FitWatch — тренировки с видео</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preload" as="image" href="img/start-people.webp?v=3" type="image/webp">
 </head>
 <body>
   <header class="top">
@@ -25,18 +26,18 @@
     <a class="icon-btn help" href="#/guide" aria-label="Как пользоваться" title="Как пользоваться" data-ic="help" data-size="20"></a>
   </header>
   <main id="app"></main>
-  <nav class="tabbar" id="tabbar">
+  <footer class="beta">Система работает в бета-версии. Предложения по доработкам пишите в Telegram: <a href="https://t.me/ntatarinovv" target="_blank" rel="noopener">@ntatarinovv</a></footer>
+  <nav class="tabbar" id="tabbar" aria-label="Основные разделы">
     <a href="#/" data-t="home"><span data-ic="home"></span>Главная</a>
-    <a href="#/programs" data-t="programs"><span data-ic="dumbbell"></span>Тренировки</a>
-    <a href="#/food" data-t="food" data-mod="food"><span data-ic="food"></span>Питание</a>
-    <a href="#/rating" data-t="rating" data-mod="rating"><span data-ic="trophy"></span>Рейтинг</a>
-    <a href="#/coach" data-t="coach" id="coachtab" hidden><span data-ic="users"></span>Клиенты</a>
+    <a href="#/programs" data-t="workouts"><span data-ic="dumbbell"></span>Тренировки</a>
+    <a href="#/food" data-t="food"><span data-ic="apple"></span>Питание</a>
     <a href="#/profile" data-t="profile"><span data-ic="user"></span>Профиль</a>
   </nav>
   <script src="data.js"></script>
   <script src="catalog.js"></script>
   <script src="machines.js"></script>
   <script src="nutrition.js"></script>
+  <script src="recipes.js"></script>
   <script src="planner.js"></script>
   <script src="body.js"></script>
   <script src="body3d.js"></script>
@@ -49,6 +50,12 @@
   <script src="photo.js"></script>
   <script src="charts.js"></script>
   <script src="stats.js"></script>
+  <script src="units.js"></script>
+  <script src="tabata.js"></script>
+  <script src="music.js"></script>
+  <script src="voice.js"></script>
+  <script src="store.js"></script>
+  <script src="nav.js"></script>
   <script src="guide.js"></script>
   <script src="pwa.js"></script>
   <script src="account.js"></script>

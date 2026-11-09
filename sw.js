@@ -2,13 +2,14 @@
 // Правила безопасности: запросы к /api/ и чужие адреса он не трогает вообще, ничего личного не кэширует.
 // Статика берётся сначала из сети (всегда свежая версия). Кэш — целая оболочка одной версии, записанная при установке:
 // без сети приложение открывается из неё, а не из смеси старых и новых файлов. Зависшая сеть ждёт не больше 4 секунд.
-const VERSION = "fw-0.12.2";
+const VERSION = "fw-1.0.14";
 // Тяжёлое и неизменное (3D-модель и библиотеки) хранится отдельно и не удаляется при смене версии: сначала кэш, при первой загрузке сеть.
 const STATIC = "fw-3d-2";
 const SHELL = [
   "/", "/index.html", "/style.css", "/manifest.webmanifest",
-  "/data.js", "/catalog.js", "/machines.js", "/nutrition.js", "/planner.js", "/body.js", "/body3d.js", "/ideas.js", "/achievements.js", "/fx.js", "/engine.js", "/tree.js",
-  "/photo.js", "/charts.js", "/stats.js", "/icons.js", "/guide.js", "/pwa.js", "/account.js", "/pages.js", "/pages-account.js", "/pages-trainers.js", "/pages-coach.js", "/pages-stats.js", "/pages-go.js", "/pages-guide.js", "/app.js",
+  "/data.js", "/catalog.js", "/machines.js", "/nutrition.js", "/recipes.js", "/planner.js", "/body.js", "/body3d.js", "/ideas.js", "/achievements.js", "/fx.js", "/engine.js", "/tree.js",
+  "/photo.js", "/charts.js", "/stats.js", "/units.js", "/tabata.js", "/music.js", "/voice.js", "/music/manifest.json", "/voice/manifest.json", "/store.js", "/nav.js", "/icons.js", "/guide.js", "/pwa.js", "/account.js", "/pages.js", "/pages-account.js", "/pages-trainers.js", "/pages-coach.js", "/pages-stats.js", "/pages-go.js", "/pages-guide.js", "/app.js",
+  "/img/tile-strength.jpg", "/img/tile-cardio.jpg", "/img/tile-stretch.jpg", "/img/prog-start.jpg", "/img/prog-tech.jpg", "/img/prog-stretch.jpg", "/img/prog-run.jpg", "/img/prog-travel.jpg", "/img/machine.jpg", "/img/start-people.webp", "/img/mat.jpg", "/img/leaves.jpg", "/img/medal.jpg", "/img/cup.jpg", "/img/crown.jpg", "/img/bowl.jpg", "/img/salmon.jpg", "/img/berries.jpg", "/img/glass.jpg", "/img/leaf-food.jpg", "/img/bed.jpg", "/img/plate.jpg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-32.png",
 ];
 
@@ -27,10 +28,11 @@ const fromCache = req => caches.match(req, { ignoreSearch: req.mode === "navigat
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  if (url.pathname.startsWith("/vendor/") || url.pathname.startsWith("/models/")) {
+  // Записанные фразы голоса и треки: тяжёлые и неизменные (новая версия — новая папка), поэтому сначала кэш. Список наборов — всегда из сети.
+  if (url.pathname.startsWith("/vendor/") || url.pathname.startsWith("/models/") || ((url.pathname.startsWith("/voice/") || url.pathname.startsWith("/music/")) && !url.pathname.endsWith(".json"))) {
     e.respondWith(caches.open(STATIC).then(async c => {
       const hit = await c.match(req); if (hit) return hit;
-      const r = await fetch(req); if (r.ok) c.put(req, r.clone()); return r;
+      const r = await fetch(req); if (r.status === 200) c.put(req, r.clone()).catch(() => {}); return r; // частичный ответ (206) кэш не принимает
     }));
     return;
   }

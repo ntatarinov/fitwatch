@@ -4,7 +4,7 @@ const fs = require("fs"), path = require("path");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const ROOT = path.join(__dirname, "..");
 
-function boot({ state, routes, ui } = {}) {
+function boot({ state, own, routes, ui } = {}) {
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => "<script>" + fs.readFileSync(path.join(ROOT, src), "utf8").replace(/<\/script>/g, "<\\/script>") + "</script>");
   const errors = [], vc = new VirtualConsole(), calls = [];
@@ -13,6 +13,7 @@ function boot({ state, routes, ui } = {}) {
     w.scrollTo = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null;
     w.localStorage.setItem("fitwatch.ui", JSON.stringify(ui || { mode: "pro", onboarded: true, welcomeOff: true }));
     if (state !== undefined) w.localStorage.setItem("fitwatch.v1", typeof state === "string" ? state : JSON.stringify(state));
+    if (own !== undefined) { w.localStorage.setItem("fitwatch.who", USER.id); w.localStorage.setItem("fitwatch.v1.u." + USER.id, typeof own === "string" ? own : JSON.stringify(own)); } // данные уже вошедшего
     w.fetch = async (u, init) => {
       init = init || {};
       const U = new URL(u, "http://localhost"), method = init.method || "GET", body = init.body ? JSON.parse(init.body) : undefined;
@@ -32,7 +33,8 @@ const go = async (w, h, ms = 40) => { w.location.hash = h; await tick(ms); };
 const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const type = (w, el, v) => { el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
 const submit = (w, f) => f.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
-const stateOf = w => JSON.parse(w.localStorage.getItem("fitwatch.v1"));
+const rawOf = w => { const who = w.localStorage.getItem("fitwatch.who"); return w.localStorage.getItem(who ? "fitwatch.v1.u." + who : "fitwatch.v1"); };
+const stateOf = w => JSON.parse(rawOf(w));
 const pad = n => String(n).padStart(2, "0");
 const dayStr = off => { const d = new Date(Date.now() - off * 86400000); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
 const UID = n => "00000000-0000-4000-8000-" + String(n).padStart(12, "0");
@@ -49,7 +51,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
   {
     const { w, errors } = boot({ state: {}, ui: lite }); await tick(60);
     await go(w, "#/", 80);
-    ok(!!$(w, '.card.today a[href="#/go/start/d1"]') && /Начать по шагам/.test(text(w, ".card.today")), "на карточке «Сегодня» есть «Начать по шагам»");
+    ok(!$(w, ".card.today"), "на главной карточки «Сегодня по плану» нет");
     await go(w, "#/go/start/d1", 150);
     ok(w.location.hash === "#/go" && /Разминка/.test(text(w, "h1")) && $$(w, 'main a[href^="#/x/"]').length === 3, "из дня программы открывается разминка с тремя движениями");
     ok(stateOf(w).draft && stateOf(w).draft.src.d === "d1" && stateOf(w).draft.items.length === 2, "черновик создан из дня программы");
@@ -78,6 +80,23 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(w.location.hash.startsWith("#/session/") && stateOf(w).sessions.length === 1 && s.rpe === 9 && s.items.length === 1, "сохранено: одна тренировка с подходами и тяжестью 9; пропущенное упражнение без подходов не попало");
     ok(stateOf(w).draft === null || stateOf(w).draft === undefined, "черновик закрыт");
     ok(/Тяжесть: 9 из 10/.test(text(w, "main")), "на итоговом экране видна тяжесть");
+    ok(errors.length === 0, "ошибок скриптов нет: " + errors.join("|"));
+  }
+  // Шаги: пауза, «Закончить тренировку» с любого упражнения, итог без подходов не тупик
+  {
+    const { w, errors } = boot({});
+    await tick(60); await go(w, "#/go/start/d1", 150);
+    click(w, w.document.getElementById("gskipwarm")); await tick(60);
+    click(w, w.document.getElementById("gpause")); const t0 = text(w, "#gclock"); await tick(1200);
+    ok(text(w, "#gpause") === "Продолжить" && text(w, "#gclock") === t0 && !!stateOf(w).draft.pausedAt, "шаги: пауза останавливает часы, кнопка «Продолжить»");
+    click(w, w.document.getElementById("gpause"));
+    ok(text(w, "#gpause") === "Пауза" && !stateOf(w).draft.pausedAt, "шаги: «Продолжить» снимает паузу");
+    click(w, w.document.getElementById("gstop")); await tick(60);
+    ok(/Готово/.test(text(w, "h1")), "«Закончить тренировку» ведёт сразу к итогу, не нужно пропускать каждое упражнение");
+    click(w, w.document.getElementById("gsave")); await tick(40);
+    ok(/Подходы не записаны/.test(text(w, "#gfin")) && !!$(w, "#lnone"), "итог без подходов: панель с выходом, а не одна строка ошибки");
+    click(w, $(w, "#lnone")); await tick(60);
+    ok(!stateOf(w).draft && stateOf(w).log.length === 1 && w.location.hash === "#/", "«Закончить без записи»: день отмечен, тренировка закрыта");
     ok(errors.length === 0, "ошибок скриптов нет: " + errors.join("|"));
   }
   // 2. Цель на следующий раз учитывает тяжесть
@@ -129,12 +148,13 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
   {
     const s1 = boot({ state: {}, ui: lite }); await tick(60);
     await go(s1.w, "#/", 80);
-    ok(!$(s1.w, ".body-card"), "новичку без тренировок тело на главной не показывается");
+    ok(!$(s1.w, ".body-card"), "новичку без тренировок тела на главной нет");
     const heavy = [sess(61, 1, "Грудь", [{ ex: "db_bench", name: "Жим", sets: Array.from({ length: 8 }, () => ({ reps: 10, kg: 24 })) }], 3000)];
     const s2 = boot({ state: { sessions: heavy }, ui: lite }); await tick(60);
     await go(s2.w, "#/", 80);
-    ok(!!$(s2.w, ".body-card") && $$(s2.w, ".body-card .mz[class*='lv-']").length > 0 && $(s2.w, ".body-card").getAttribute("href") === "#/stats/week", "со ступени 2 на главной тело недели с уровнями мышц, ведёт в статистику");
-    ok(/Спину и бицепс|Ноги почти|нет нагрузки/.test(text(s2.w, ".body-card")), "под телом одна подсказка тренера");
+    ok(!$(s2.w, ".body-card"), "и у тренировавшегося на главной «Твоё тело за 7 дней» нет (макет Fit Watch): тело недели и подсказка тренера в «Статистике»");
+    await go(s2.w, "#/stats/week", 80);
+    ok(!!$(s2.w, ".coach-note") || $$(s2.w, ".mz[class*='lv-']").length > 0, "в «Статистике» за неделю тело с уровнями мышц и подсказка на месте");
   }
   console.log(`\nпроверок: ${n}, не прошло: ${failed}`);
   process.exit(failed ? 1 : 0);

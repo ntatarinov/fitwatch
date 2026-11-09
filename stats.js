@@ -40,14 +40,16 @@
 
   const PERIODS = { week: 7, month: 30, year: 365, all: null };
   const inWindow = (date, todayNum, days) => { const n = dayNum(date); return n !== null && n <= todayNum && (days === null || n > todayNum - days); };
+  // Тренировка — это день с тренировкой, как на сервере: вторая запись за день дополняет его, а не считается отдельно. Даты по порядку.
+  const workoutDays = (sessions, log) => [...new Set((sessions || []).concat(log || []).map(x => x && x.date).filter(d => dayNum(d) !== null))].sort();
 
   // sessions, log — массивы из состояния; period — week | month | year | all.
   // markSets(отметка) → { мышца: подходов } или null: примерная нагрузка отмеченной программы или быстрой отметки без записи подходов.
   function summarize(sessions, log, period, todayNum, muscleOf, markSets) {
     const days = PERIODS[period] === undefined ? 30 : PERIODS[period];
-    const ss = (sessions || []).filter(s => inWindow(s.date, todayNum, days));
-    // Отметка программы без подходов — тренировка; но если к ней записана сессия (sid) или это запись из логгера (free), она уже учтена.
-    const marks = (log || []).filter(l => !l.sid && l.p !== "free" && inWindow(l.date, todayNum, days));
+    const ss = (sessions || []).filter(s => inWindow(s.date, todayNum, days)), lg = (log || []).filter(l => inWindow(l.date, todayNum, days));
+    // Отметка программы без подходов даёт примерную нагрузку; если к ней записана сессия (sid) или это запись из логгера (free), нагрузка уже учтена.
+    const marks = lg.filter(l => !l.sid && l.p !== "free");
     let sets = 0, kg = 0, sec = 0;
     const muscles = {};
     ss.forEach(s => {
@@ -66,7 +68,8 @@
     const weeks = Math.max(1, span / 7);
     const byMuscle = {};
     Object.keys(muscles).forEach(m => { const perWeek = muscles[m] / weeks; byMuscle[m] = { sets: muscles[m], perWeek: Math.round(perWeek * 10) / 10, level: levelFor(perWeek), est: est[m] || 0 }; });
-    return { workouts: ss.length + marks.length, sessions: ss.length, marks: marks.length, estimated: Object.keys(est).length > 0, sets, tonnage: Math.round(kg * 10) / 10, seconds: sec, minutes: Math.round(sec / 60), byMuscle };
+    const recorded = new Set(ss.map(s => s.date));
+    return { workouts: workoutDays(ss, lg).length, sessions: ss.length, marks: new Set(marks.map(l => l.date).filter(d => !recorded.has(d))).size, estimated: Object.keys(est).length > 0, sets, tonnage: Math.round(kg * 10) / 10, seconds: sec, minutes: Math.round(sec / 60), byMuscle };
   }
   const levelCounts = byMuscle => { const c = { 1: 0, 2: 0, 3: 0, 4: 0 }; Object.keys(byMuscle || {}).forEach(m => { const l = byMuscle[m].level; if (l > 0) c[l]++; }); return c; };
 
@@ -77,8 +80,7 @@
       const hi = todayNum - i * 7, lo = hi - 6;
       const inRange = d => { const n = dayNum(d); return n !== null && n >= lo && n <= hi; };
       const ss = (sessions || []).filter(s => inRange(s.date));
-      const marks = (log || []).filter(l => !l.sid && l.p !== "free" && inRange(l.date));
-      out.push({ from: dayStr(lo), workouts: ss.length + marks.length, tonnage: Math.round(ss.reduce((a, s) => a + volume(s).tonnage, 0)), minutes: Math.round(ss.reduce((a, s) => a + Math.max(0, num(s.durationSec)), 0) / 60) });
+      out.push({ from: dayStr(lo), workouts: workoutDays(ss, (log || []).filter(l => inRange(l.date))).length, tonnage: Math.round(ss.reduce((a, s) => a + volume(s).tonnage, 0)), minutes: Math.round(ss.reduce((a, s) => a + Math.max(0, num(s.durationSec)), 0) / 60) });
     }
     return out;
   }
@@ -126,6 +128,15 @@
     const h = Math.floor(m / 60), r = m % 60;
     return h + nbsp + "ч" + (r ? nbsp + r + nbsp + "мин" : "");
   }
+  const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+  const fmtDay = d => Number(d.slice(8, 10)) + nbsp + MONTHS[Number(d.slice(5, 7)) - 1];
+  // Изменение замера всегда с периодом: от первого замера к последнему. items — по возрастанию даты. У клиента и у тренера одно и то же.
+  function change(items) {
+    if (!Array.isArray(items) || items.length < 2) return null;
+    return { delta: Math.round((num(items[items.length - 1].value) - num(items[0].value)) * 10) / 10, since: items[0].day };
+  }
+  // «−2,1 кг с 27 сентября»
+  const fmtChange = (delta, unit, since) => (delta > 0 ? "+" : delta < 0 ? "−" : "") + String(Math.abs(num(delta))).replace(".", ",") + nbsp + unit + " с " + fmtDay(since);
   const fmtClock = sec => { const s = Math.max(0, Math.floor(num(sec))), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0"); };
 
   // Короткая запись для сообщения тренеру: упражнения с подходами и итоги.
@@ -142,7 +153,7 @@
     return body + tail;
   }
 
-  const api = { LEVELS, levelFor, dayNum, dayStr, volume, muscleSets, summarize, levelCounts, weekly, fmtKg, fmtTime, fmtClock, summaryText, nextTarget, coachAdvice, PERIODS };
+  const api = { LEVELS, levelFor, dayNum, dayStr, volume, muscleSets, workoutDays, summarize, levelCounts, weekly, fmtKg, fmtTime, fmtDay, change, fmtChange, fmtClock, summaryText, nextTarget, coachAdvice, PERIODS };
   root.Stats = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

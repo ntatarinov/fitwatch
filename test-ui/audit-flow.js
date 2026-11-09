@@ -6,7 +6,7 @@ const { JSDOM, VirtualConsole } = require("jsdom");
 const ROOT = path.join(__dirname, "..");
 
 // routes(method, path, body) -> { status, body, delay } | undefined (тогда 401: гость)
-function boot({ ui, state, routes } = {}) {
+function boot({ ui, state, own, routes } = {}) {
   let html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   html = html.replace(/<script src="([^"]+)"><\/script>/g, (m, src) => "<script>" + fs.readFileSync(path.join(ROOT, src), "utf8").replace(/<\/script>/g, "<\\/script>") + "</script>");
   const errors = [], vc = new VirtualConsole(), calls = [];
@@ -16,6 +16,7 @@ function boot({ ui, state, routes } = {}) {
     w.scrollTo = () => {}; w.HTMLCanvasElement.prototype.getContext = () => null;
     w.localStorage.setItem("fitwatch.ui", JSON.stringify(ui || { mode: "pro", onboarded: true, welcomeOff: true }));
     if (state !== undefined) w.localStorage.setItem("fitwatch.v1", typeof state === "string" ? state : JSON.stringify(state));
+    if (own !== undefined) { w.localStorage.setItem("fitwatch.who", USER.id); w.localStorage.setItem("fitwatch.v1.u." + USER.id, own); } // данные уже вошедшего
     w.fetch = async (u, init) => {
       init = init || {};
       const U = new URL(u, "http://localhost"), method = init.method || "GET", body = init.body ? JSON.parse(init.body) : undefined;
@@ -49,7 +50,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     await go(w, "#/trainers", 10);
     await go(w, "#/", 10);
     await tick(450);
-    ok(/Привет/.test(text(w, "h1")) && w.location.hash === "#/", "медленный ответ «Тренеров» не перекрыл главную");
+    ok(/Fit Watch/.test(text(w, "h1")) && w.location.hash === "#/", "медленный ответ «Тренеров» не перекрыл главную");
     ok(errors.length === 0, "без ошибок в консоли");
   }
 
@@ -94,7 +95,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(!$(g.w, "#onboard") && !g.w.document.body.classList.contains("ob-lock"), "вошёл, пока окно открыто: окно закрылось");
   }
 
-  // 4. Вход в существующий аккаунт не переносит туда данные этого устройства; регистрация — переносит
+  // 4. Вход в существующий аккаунт переносит данные этого устройства только с согласия человека; регистрация переносит сама
   {
     const local = { name: "Чужой", log: [{ date: today(), p: "start", d: "d1", points: 20, t: "День 1" }], me: { goal: "lose", level: 1, days: 3, minutes: 30, place: "home", limits: [], weight: 62 } };
     let logged = false;
@@ -104,6 +105,8 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
       if (p === "/api/auth/register") { logged = true; return { status: 201, body: { user: USER } }; }
       if (p === "/api/me" && m === "PATCH") return { status: 200, body: {} };
       if (p === "/api/workouts/sync") return { status: 200, body: { added: 1, skipped: 0, points: 20 } };
+      if (p.startsWith("/api/workouts?") || p.startsWith("/api/sessions?")) return { status: 200, body: { items: [] } };
+      if (p.startsWith("/api/measurements")) return m === "GET" ? { status: 200, body: { items: [] } } : { status: 201, body: {} };
     };
     const a = boot({ state: local, routes });
     await tick(60);
@@ -111,7 +114,10 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     const f = $(a.w, "#acform"); f.elements.email.value = "t@t.kz"; f.elements.password.value = "password-1"; submit(a.w, f);
     await tick(200);
     ok(!a.calls.some(c => c.path === "/api/workouts/sync" || (c.path === "/api/me" && c.method === "PATCH")), "вход в существующий аккаунт: ни профиль, ни тренировки не отправлены");
-    ok(a.w.location.hash === "#/rating", "после входа — в рейтинг, раз он включён (Pro)");
+    ok(a.w.location.hash === "#/account/move" && /Перенести записи с этого устройства в ваш аккаунт/.test(text(a.w, "main")), "вход с записями гостя: сначала вопрос о переносе");
+    click(a.w, $(a.w, "#mvno")); await tick(40);
+    ok(a.w.location.hash === "#/", "ответ «нет»: обратно туда, где попросили войти: " + a.w.location.hash);
+    ok(!a.calls.some(c => c.path === "/api/workouts/sync" || (c.path === "/api/me" && c.method === "PATCH")) && JSON.parse(a.w.localStorage.getItem("fitwatch.v1")).log.length === 1, "ответ «нет»: ничего не отправлено, записи остались гостевыми");
     logged = false;
     const b = boot({ ui: { mode: "lite", onboarded: true, welcomeOff: true }, state: local, routes });
     await tick(60);
@@ -119,7 +125,8 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     const r = $(b.w, "#acform"); r.elements.name.value = "Новый"; r.elements.email.value = "n@t.kz"; r.elements.password.value = "password-1"; r.elements.consent.checked = true; submit(b.w, r);
     await tick(200);
     ok(b.calls.some(c => c.path === "/api/workouts/sync") && b.calls.some(c => c.path === "/api/me" && c.method === "PATCH"), "регистрация: данные этого устройства перенесены в новый аккаунт");
-    ok(b.w.location.hash === "#/profile", "после регистрации в Lite (рейтинг выключен) — в профиль, а не в скрытый рейтинг");
+    ok(b.calls.some(c => c.path === "/api/measurements" && c.method === "POST" && c.body.kind === "weight" && c.body.value === 62), "регистрация: вес из анкеты стал первым замером");
+    ok(b.w.location.hash === "#/", "после регистрации обратно туда, где попросили войти, а не в рейтинг или профиль: " + b.w.location.hash);
   }
 
   // 5. Тренировка без сети отправляется, когда сервер снова отвечает
@@ -134,13 +141,13 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     await go(s1.w, "#/d/start/d1", 30);
     click(s1.w, $(s1.w, "#done"));
     await tick(80);
-    const saved = s1.w.localStorage.getItem("fitwatch.v1");
+    const saved = s1.w.localStorage.getItem("fitwatch.v1.u." + USER.id);
     ok(JSON.parse(saved).log[0].pending === true, "сервер не ответил: тренировка помечена «ждёт отправки»");
     up = true;
-    const s2 = boot({ state: saved, routes });
+    const s2 = boot({ own: saved, routes });
     await tick(150);
     ok(s2.calls.filter(c => c.path === "/api/workouts" && c.method === "POST").length === 1, "при следующем открытии тренировка отправлена");
-    ok(!JSON.parse(s2.w.localStorage.getItem("fitwatch.v1")).log[0].pending, "и пометка снята");
+    ok(!JSON.parse(s2.w.localStorage.getItem("fitwatch.v1.u." + USER.id)).log[0].pending, "и пометка снята");
   }
 
   // 6. Вторая вкладка: свежие данные подхватываются, а не затираются
@@ -164,7 +171,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     await go(w, "#/profile", 20);
     await go(w, "#/food", 20);
     await go(w, "#/", 20);
-    ok(errors.length === 0 && /Привет/.test(text(w, "h1")), "испорченное " + bad + ": приложение работает " + errors.join(" | "));
+    ok(errors.length === 0 && /Fit Watch/.test(text(w, "h1")), "испорченное " + bad + ": приложение работает " + errors.join(" | "));
   }
 
   // 8. Мелочи: пустые часы сна, ссылка «назад» из программы
@@ -176,7 +183,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     const st = JSON.parse(w.localStorage.getItem("fitwatch.v1") || "{}");
     ok(!(st.sleep || []).length && /Часы/.test(text(w, "#serr")), "пустые часы сна не сохраняются как 0");
     await go(w, "#/p/start", 20);
-    ok($(w, "a.back").getAttribute("href") === "#/programs", "«Все программы» ведут к программам, а не на главную");
+    ok($(w, "a.back").getAttribute("href") === "#/sleep" && text(w, "a.back") === "Сон", "«Назад» на программе ведёт туда, откуда пришёл, и подписан этим экраном");
   }
 
   console.log(`\nпроверок: ${n}, не прошло: ${failed}`);

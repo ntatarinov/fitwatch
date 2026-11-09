@@ -43,7 +43,15 @@
     const label = o.label || ("Столбики: " + items.map((i, k) => i.label + " " + nums[k]).join(", "));
     return '<svg class="chart bars' + (small ? " mini" : "") + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(label) + '">' + (small ? "" : '<line class="ch-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + (H - B) + '" y2="' + (H - B) + '"/>') + target + rects + "</svg>";
   }
-  const api = { line, bars };
+  // Маленькая линия без подписей: как менялось значение. Цвет берёт из текста.
+  function spark(values, o) {
+    const opt = o || {}, v = (values || []).map(Number).filter(Number.isFinite), w = opt.w || 64, h = opt.h || 24;
+    if (!v.length) return "";
+    const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1, step = v.length > 1 ? w / (v.length - 1) : 0;
+    const pts = v.map((y, i) => (i * step).toFixed(1) + "," + (hi === lo ? h / 2 : h - 3 - (y - lo) / span * (h - 6)).toFixed(1)).join(" ");
+    return `<svg class="mini spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(opt.label || "Динамика")}"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  const api = { line, bars, spark };
   root.Charts = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

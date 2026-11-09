@@ -89,10 +89,12 @@ test("приветствие: один раз; выбор режима запи�
   assert.equal(G2.mode(), "lite");
 });
 
-test("слайды приветствия: пять, четвёртый — «что важно», последний — выбор режима, у каждого есть заголовок и текст", () => {
+test("приветствие: один стартовый экран, прежнего тура из слайдов нет", () => {
   const G = fresh(fakeStorage());
-  assert.equal(G.SLIDES.length, 5);
-  assert.deepEqual(G.SLIDES.slice(3).map(s => s.id), ["interests", "mode"]);
+  assert.equal(G.SLIDES.length, 1);
+  assert.equal(G.SLIDES[0].id, "hello");
+  assert.deepEqual(G.slidesFor("prompt").map(s => s.id), ["hello"]);
+  assert.deepEqual(G.slidesFor("ios").map(s => s.id), ["hello"]);
   G.SLIDES.forEach(s => assert.ok(s.title.length > 5 && s.text.length > 20, s.id));
 });
 
@@ -103,39 +105,40 @@ test("прежнее название режима simple читается ка�
   assert.equal(G.needsOnboarding(), false);
 });
 
-test("разделы: по умолчанию в Lite только питание, в Pro всё; выбор человека сохраняется и важнее режима", () => {
-  const s = fakeStorage(), G = fresh(s);
-  assert.deepEqual(G.modules(), ["food"]);
-  assert.equal(G.show("food"), true);
-  assert.equal(G.show("rating"), false);
-  G.setMode("pro");
-  assert.deepEqual(G.modules(), G.MODULE_IDS, "в Pro без выбора включено всё, как было до настроек");
-  assert.equal(G.setModules(["sleep", "trainers", "нет такого"]), true);
-  assert.deepEqual(G.modules(), ["sleep", "trainers"], "лишнее отброшено, порядок по справочнику");
-  assert.equal(G.show("food"), false);
-  G.setMode("lite");
-  assert.deepEqual(G.modules(), ["sleep", "trainers"], "смена режима выбор не трогает");
-  assert.equal(fresh(s).show("sleep"), true, "после перезагрузки выбор на месте");
-  assert.equal(G.setModules("food"), false);
-  assert.equal(G.toggleModule("rating"), true);
-  assert.equal(G.show("rating"), true);
-  assert.equal(G.toggleModule("rating", false), true);
-  assert.equal(G.show("rating"), false);
-  assert.equal(G.toggleModule("__proto__"), false);
-  assert.equal(G.setModules([]), true);
-  assert.deepEqual(G.modules(), [], "можно оставить только тренировки");
+test("разделы: переключателей нет, все разделы включены в любом режиме, прежний выбор человека не действует", () => {
+  const st = fakeStorage(), G = fresh(st);
+  assert.deepEqual(G.modules(), G.MODULE_IDS);
+  assert.equal(G.show("rating"), true); assert.equal(G.show("sleep"), true); assert.equal(G.show("trainers"), true);
+  G.setMode("pro"); assert.deepEqual(G.modules(), G.MODULE_IDS);
+  assert.equal(G.setModules, undefined); assert.equal(G.toggleModule, undefined);
+  st.setItem(G.KEY, JSON.stringify({ mode: "lite", modules: ["food"] }));
+  assert.deepEqual(fresh(st).modules(), G.MODULE_IDS, "прежний выбор разделов их не прячет");
+});
+
+test("единицы измерения: по умолчанию км, кг, см; выбор сохраняется; неверное не принимается", () => {
+  const st = fakeStorage(), G = fresh(st);
+  assert.deepEqual(G.units(), { dist: "km", weight: "kg", height: "cm" });
+  const seen = []; G.onPrefs(k => seen.push(k));
+  assert.equal(G.setUnit("dist", "mi"), true); assert.equal(G.setUnit("weight", "lb"), true); assert.equal(G.setUnit("height", "ft"), true);
+  assert.deepEqual(G.units(), { dist: "mi", weight: "lb", height: "ft" });
+  assert.deepEqual(seen, ["units", "units", "units"]);
+  assert.deepEqual(fresh(st).units(), { dist: "mi", weight: "lb", height: "ft" }, "после перезагрузки выбор на месте");
+  assert.equal(G.setUnit("weight", "stone"), false); assert.equal(G.setUnit("speed", "kmh"), false); assert.equal(G.setUnit("__proto__", "kg"), false);
+  assert.equal(G.units().weight, "lb", "неверное значение выбор не меняет");
+  st.setItem(G.KEY, JSON.stringify({ mode: "lite", units: { dist: "parsec", weight: "lb" } }));
+  assert.deepEqual(fresh(st).units(), { dist: "km", weight: "lb", height: "cm" }, "битое значение заменяется умолчанием по каждому полю");
 });
 
 test("тема: auto, light, dark; неверное значение не принимается; подписчик слышит любое изменение", () => {
   const G = fresh(fakeStorage());
   const seen = [];
   G.onPrefs(k => seen.push(k));
-  assert.equal(G.theme(), "auto");
+  assert.equal(G.theme(), "dark", "по умолчанию чёрная, как в макете");
   assert.equal(G.setTheme("dark"), true);
   assert.equal(G.setTheme("neon"), false);
   assert.equal(G.theme(), "dark");
-  G.setMode("pro"); G.setModules(["food"]);
-  assert.deepEqual(seen, ["theme", "mode", "modules"]);
+  G.setMode("pro"); G.setUnit("weight", "lb");
+  assert.deepEqual(seen, ["theme", "mode", "units"]);
 });
 
 test("первые шаги: без питания шаг про еду не показывается", () => {
@@ -146,23 +149,20 @@ test("первые шаги: без питания шаг про еду не п�
   assert.equal(G.steps({}).total, 4);
 });
 
-test("приветствие передаёт выбранные разделы и режим", () => {
+test("приветствие передаёт режим и закрывается один раз", () => {
   const G = fresh(fakeStorage());
-  G.finishOnboarding("lite", ["food", "sleep"]);
-  assert.deepEqual(G.modules(), ["food", "sleep"]);
-  assert.equal(G.mode(), "lite");
-  const G2 = fresh(fakeStorage());
-  G2.finishOnboarding("lite");
-  assert.deepEqual(G2.modules(), G2.LITE_DEFAULT, "если разделы не выбирали, остаются значения по режиму");
+  assert.equal(G.needsOnboarding(), true);
+  G.finishOnboarding("pro");
+  assert.equal(G.mode(), "pro"); assert.equal(G.needsOnboarding(), false);
 });
 
-test("приветствие при заходе: пока не вошёл; после входа нет; отключается в настройках", () => {
+test("стартовый экран при каждом заходе, пока не вошёл; после входа нет; отключается в настройках", () => {
   const s = fakeStorage(), G = fresh(s);
   assert.equal(G.welcomeEnabled(), true);
   assert.equal(G.shouldWelcome(false), true);
   assert.equal(G.shouldWelcome(true), false, "вошедшему не показываем");
   G.finishOnboarding("lite");
-  assert.equal(G.shouldWelcome(false), true, "даже после прохождения приветствие показывается, пока не вошёл");
+  assert.equal(G.shouldWelcome(false), true, "и после «Пропустить» он откроется при следующем заходе");
   const seen = []; G.onPrefs(k => seen.push(k));
   assert.equal(G.setWelcome(false), true);
   assert.equal(G.shouldWelcome(false), false);
@@ -170,6 +170,17 @@ test("приветствие при заходе: пока не вошёл; по
   G.setWelcome(true);
   assert.equal(G.shouldWelcome(false), true);
   assert.deepEqual(seen, ["welcome", "welcome"]);
+});
+
+test("память о входе: записывается только при изменении и переживает перезагрузку", () => {
+  const s = fakeStorage(), G = fresh(s);
+  assert.equal(G.wasSignedIn(), false);
+  G.markSignedIn(false);
+  assert.equal(s.getItem(G.KEY), null, "гостю настройки не записываем");
+  G.markSignedIn(true);
+  assert.equal(fresh(s).wasSignedIn(), true);
+  G.markSignedIn(false);
+  assert.equal(fresh(s).wasSignedIn(), false);
 });
 
 test("ступень пути: по умолчанию не выбрана, хранится 1–3, мусор отбрасывается, смена сообщает подписчикам", () => {

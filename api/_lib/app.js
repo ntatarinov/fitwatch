@@ -10,7 +10,8 @@ const bad = m => new HttpError(400, m);
 const GOALS = ["lose", "muscle", "strength", "endurance", "health", "flex"];
 const PLACES = ["home", "dumbbells", "gym"];
 const LIMITS = ["knees", "back", "shoulders", "wrists", "heart"];
-const STREAK_GAP = 2;
+const STREAK_GAP = 3;   // Пн, Ср, Пт: два дня отдыха подряд серию не рвут, три рвут. Такое же число на клиенте (data.js)
+const QUICK_DAYS = 7;   // быструю отметку можно поставить задним числом на неделю
 
 // ---- очки и бонусы ----
 // Растяжка и йога (лёгкие дни) — 10 баллов, остальные тренировки — 20.
@@ -170,7 +171,7 @@ async function me(ctx) {
   const u = needUser(ctx), { db } = ctx;
   const p = await db.query("SELECT * FROM profiles WHERE user_id = $1", [u.id]);
   const st = await db.query("SELECT COALESCE(SUM(base_points + bonus_points), 0)::int AS points, count(*)::int AS workouts FROM workouts WHERE user_id = $1", [u.id]);
-  const days = (await db.query("SELECT day::text AS day FROM workouts WHERE user_id = $1 ORDER BY day DESC LIMIT 60", [u.id])).map(r => V.dayNum(r.day));
+  const days = (await db.query("SELECT day::text AS day FROM workouts WHERE user_id = $1 ORDER BY day DESC LIMIT 1000", [u.id])).map(r => V.dayNum(r.day));
   const tr = await db.query("SELECT status FROM trainer_profiles WHERE user_id = $1", [u.id]);
   const t = await tierOf(db, u.id);
   // Роли человека: пользователь всегда; VIP — действующий платный тариф; тренер — подтверждённый; администратор.
@@ -251,8 +252,8 @@ route("POST", "/api/workouts", async ctx => {
   const u = needUser(ctx);
   const w = parseWorkout(ctx.body);
   if (!w) throw bad("Неверные данные тренировки");
-  const dn = V.dayNum(w.day);
-  if (dn > ctx.todayNum + 1 || dn < ctx.todayNum - 1) throw bad("Тренировку можно записать за сегодня или вчера");
+  const dn = V.dayNum(w.day), quick = w.program === "quick";
+  if (dn > ctx.todayNum + 1 || dn < ctx.todayNum - (quick ? QUICK_DAYS : 1)) throw bad(quick ? "Отметить можно только последние 7 дней" : "Тренировку можно записать за сегодня или вчера");
   const r = await insertWorkout(ctx.db, u.id, w);
   if (!r) throw new HttpError(409, "На этот день тренировка уже записана");
   return { status: 201, body: { day: w.day, points: r.base, bonus: r.bonus, total: r.total, streak: r.streak } };
@@ -276,8 +277,20 @@ route("POST", "/api/workouts/sync", async ctx => {
 
 route("GET", "/api/workouts", async ctx => {
   const u = needUser(ctx);
-  const rows = await ctx.db.query("SELECT day::text AS day, program, day_id, title, base_points, bonus_points FROM workouts WHERE user_id = $1 ORDER BY day DESC LIMIT 60", [u.id]);
+  const limit = V.int(ctx.query.limit === undefined ? 60 : ctx.query.limit, 1, 1000);
+  if (limit === null) throw bad("Количество: от 1 до 1000");
+  const rows = await ctx.db.query(`SELECT day::text AS day, program, day_id, title, base_points, bonus_points FROM workouts WHERE user_id = $1 ORDER BY day DESC LIMIT ${limit}`, [u.id]);
   return { status: 200, body: { items: rows.map(r => ({ day: r.day, program: r.program, dayId: r.day_id, title: r.title, points: Number(r.base_points), bonus: Number(r.bonus_points) })) } };
+});
+
+// Удаление тренировки: день уходит целиком, с баллами и записями подходов. Маршруты не умеют дату в пути, поэтому день в строке запроса.
+route("DELETE", "/api/workouts", async ctx => {
+  const u = needUser(ctx), day = ctx.query.day;
+  if (V.dayNum(day) === null) throw bad("Неверный день");
+  const w = await ctx.db.query("DELETE FROM workouts WHERE user_id = $1 AND day = $2::date RETURNING id", [u.id, day]);
+  const s = await ctx.db.query("DELETE FROM workout_sessions WHERE user_id = $1 AND day = $2::date RETURNING id", [u.id, day]);
+  if (!w.length && !s.length) throw new HttpError(404, "Тренировка не найдена");
+  return { status: 200, body: { ok: true } };
 });
 
 // ---- рейтинг (только тем, кто согласился) ----

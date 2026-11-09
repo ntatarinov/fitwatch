@@ -1,0 +1,34 @@
+{
+ "model": {
+  "design": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (snapshot 5ecdb67327fd37bb2e042aab12ff7391903235d3)",
+  "clone": "Qwen/Qwen3-TTS-12Hz-1.7B-Base (snapshot fd4b254389122332181a7c3db7f27e918eec64e3)",
+  "package": "qwen-tts 0.1.1",
+  "license": "Apache-2.0",
+  "device": "Apple M4, MPS: VoiceDesign float16, Base bfloat16"
+ },
+ "ref_text": "Привет! Я твой тренер. Сейчас разомнёмся, а потом поработаем в полную силу. Дыши ровно, держи темп, у тебя всё получится!",
+ "voices": {
+  "female": {
+   "file": "ref_female.wav",
+   "take": "f2_s6",
+   "instruct": "Female, about 35, native Russian speaker, no foreign accent. Deep velvety mezzo-soprano, smooth and intimate like an evening radio host, calm confidence with a warm smile in the voice; natural and human, clear diction, unhurried pace.",
+   "seed": 6,
+   "f0_median_hz": 185.1
+  },
+  "male": {
+   "file": "ref_male.wav",
+   "take": "m3_s1",
+   "instruct": "Male, about 45, native Russian speaker, no foreign accent. Very low-pitched deep bass voice, velvety and smooth, warm chest resonance, calm and reassuring, confident fitness coach; natural and human, clear diction, slow pace.",
+   "seed": 1,
+   "f0_median_hz": 133.5
+  }
+ },
+ "all_instructs": {
+  "f1": "Female, about 30, native Russian speaker, standard Moscow pronunciation, no foreign accent. Warm velvety alto, soft slightly breathy texture, rich low-mid resonance. Lively, smiling, encouraging fitness coach; natural and human, clear diction, medium pace.",
+  "f2": "Female, about 35, native Russian speaker, no foreign accent. Deep velvety mezzo-soprano, smooth and intimate like an evening radio host, calm confidence with a warm smile in the voice; natural and human, clear diction, unhurried pace.",
+  "m1": "Male, about 40, native Russian speaker, standard Moscow pronunciation, no foreign accent. Deep low bass-baritone, velvety warm slightly husky timbre, strong chest resonance. Calm, confident, motivating fitness coach; natural and human, clear diction, unhurried pace.",
+  "m2": "Male, about 35, native Russian speaker, no foreign accent. Low velvety baritone, smooth and rich like a radio host, warm and friendly, energetic but relaxed motivating coach; natural and human, clear diction, medium pace.",
+  "f3": "Female, about 35, native Russian speaker, no foreign accent. Low-pitched velvety contralto voice, warm and smooth, soft breathy texture, relaxed and confident; speaks with a gentle smile, natural and human, clear diction, medium pace.",
+  "m3": "Male, about 45, native Russian speaker, no foreign accent. Very low-pitched deep bass voice, velvety and smooth, warm chest resonance, calm and reassuring, confident fitness coach; natural and human, clear diction, slow pace."
+ }
+}

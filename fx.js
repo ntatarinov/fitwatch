@@ -27,6 +27,9 @@
     done: [[523.25, 0, 0.12], [659.25, 0.1, 0.12], [783.99, 0.2, 0.14], [1046.5, 0.32, 0.45]],
     level: [[392, 0, 0.12], [523.25, 0.12, 0.12], [659.25, 0.24, 0.12], [783.99, 0.36, 0.12], [1046.5, 0.48, 0.55]],
     badge: [[880, 0, 0.1], [1318.5, 0.1, 0.32]],
+    tick: [[880, 0, 0.07, "sine", 0.1]],
+    go: [[1046.5, 0, 0.14, "sine", 0.12], [1318.5, 0.16, 0.3, "sine", 0.12]],
+    rest: [[587.33, 0, 0.14, "sine", 0.1], [440, 0.16, 0.3, "sine", 0.1]],
   };
 
   function play(name) {
@@ -62,7 +65,7 @@
     cv.width = w * dpr; cv.height = h * dpr;
     g.scale(dpr, dpr);
     doc.body.appendChild(cv);
-    const colors = ["#FF6A2B", "#FFB020", "#2F6BFF", "#12B76A", "#F472B6", "#14141A"];
+    const colors = ["#B4F03A", "#7ED321", "#2F6BFF", "#FF6A2B", "#F472B6", "#14141A"];
     const parts = Array.from({ length: 150 }, () => {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, sp = 7 + Math.random() * 9;
       return { x: w / 2, y: h * 0.62, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0] };

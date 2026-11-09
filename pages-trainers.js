@@ -32,8 +32,7 @@
     if (FW.stale(nav)) return;
     if (!r.ok) { app.innerHTML = `<h1>Тарифы</h1><div class="card"><p class="muted">${esc(errText(r))}</p></div>`; return; }
     const cur = r.data.tier, until = r.data.until ? new Date(r.data.until).toLocaleDateString("ru-RU") : "";
-    app.innerHTML = `<a class="back" href="#/profile">← Профиль</a><h1>Тарифы</h1>${P.ideaChips(["A25", "A26", "K6"])}
-      <p class="muted">Сейчас: <b>${esc(TIER[cur])}</b>${until ? ", действует до " + until : ""}.</p>
+    app.innerHTML = `<a class="back" href="#/profile">← Профиль</a><h1>Тарифы</h1><p class="muted">Сейчас: <b>${esc(TIER[cur])}</b>${until ? ", действует до " + until : ""}.</p>
       ${r.data.tiers.map(t => `<div class="card tier ${t.id === cur ? "cur" : ""}"><div class="row"><b>${esc(t.title)}</b><span class="pill ${t.id === cur ? "done" : ""}">${t.id === cur ? "Твой тариф" : esc(t.price)}</span></div><ul>${t.features.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>`).join("")}
       <form id="promo" class="card"><label for="pcode"><b>Промокод</b></label><div class="row" style="gap:8px"><input id="pcode" name="code" placeholder="Например, FW-AB12CD34" maxlength="24" autocomplete="off" style="flex:1"><button type="submit">Применить</button></div>
         <div class="status" id="perr" role="alert"></div></form>
@@ -94,43 +93,135 @@
     FW.renderCheckin({ id: "pp-" + p.id }, { id: d.id, title: p.title + ": " + d.title }, justDone, () => P.premiumDay(FW, pid, did, true));
   };
 
-  // ---- тренеры (клиент) ----
+  // ---- «Мой тренер» (клиент, открывается из Профиля): мой тренер, чат, программы и прогресс, выбор тренера ----
+  const initials = name => String(name || "?").trim().split(/\s+/).slice(0, 2).map(w => w.charAt(0).toUpperCase()).join("") || "?";
+  const hubRow = (href, icon, title, sub, pill) => `<a class="card row-link" href="${href}"><span class="oi">${window.Icons.svg(icon, 22)}</span><div class="rl-tx"><b>${title}</b><div class="muted">${sub}</div></div>${pill ? `<span class="pill">${pill}</span>` : `<span class="chev" aria-hidden="true">›</span>`}</a>`;
+  // Программы доступны и без входа; задания и закрытые программы только вошедшему.
+  function hubPrograms(FW, signed) {
+    const st = FW.state, plan = st.plan && st.me;
+    return `<h2>Программы</h2>${signed ? hubRow("#/assigned", "dumbbell", "Задания от тренера", "Тренировки, которые назначил твой тренер") : ""}
+      ${hubRow(plan ? "#/plan" : "#/me", plan ? "calendar" : "target", "Мой план", plan ? "Дни плана и что уже сделано" : "Подберём тренировки под твою цель", plan ? "" : "Подобрать")}
+      ${hubRow("#/programs", "activity", "Все программы", "Готовые программы, запись подходов и каталог")}
+      ${signed ? hubRow("#/premium", "diamond", "Расширенные программы", "Программы на 4–8 недель по подписке") : ""}
+      ${hubRow("#/trainer", "help", "Тренер по правилам", "Диалог: цель, питание, самочувствие")}`;
+  }
+  const hub = { view: "progress" };
+  const HUB_VIEWS = [["progress", "Прогресс"], ["food", "Питание"], ["sleep", "Сон"], ["chat", "Чат"]];
+  const num1 = v => String(v).replace(".", ",");
+  const clock = at => { const d = new Date(String(at || "").replace(" ", "T").replace(/\+00(:00)?$/, "Z")); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+  const headHtml = (esc, cur) => `<div class="role-head"><span class="avatar xl">${cur ? esc(initials(cur.with.name)) : window.Icons.solid("user", 34)}</span><div class="rh-tx"><h1>Мой тренер</h1><p>${cur ? esc(cur.with.name) + " · " + STATUS[cur.status] : "Твой кабинет и прогресс"}</p></div>${cur && cur.status === "active" ? `<a class="rh-ic" href="#/chat/${cur.id}" aria-label="Чат с тренером">${window.Icons.svg("bell", 24)}</a>` : ""}</div>`;
+  function weekCard(d) {
+    const I = window.Icons, off = Math.round(264 - 264 * d.pct / 100), S = window.Stats;
+    const line = (icon, cls, l, v) => `<div class="wk-l ${cls}"><span>${icon}</span><div><small>${l}</small><b>${v}</b></div></div>`;
+    return `<a class="card wk-card" href="#/stats"><div class="wk-ring"><div class="ring" role="img" aria-label="Цель на неделю: ${d.pct}%"><svg width="92" height="92" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ring-a)"/><stop offset="1" style="stop-color:var(--ring-b)"/></linearGradient></defs><circle class="trk" cx="50" cy="50" r="42" fill="none" stroke-width="9"/><circle class="val" cx="50" cy="50" r="42" fill="none" stroke-width="9" stroke-dasharray="264" style="stroke-dashoffset:${off};--off:${off}"/></svg><div class="num"><b>${d.pct}<small>%</small></b></div></div><small>Цель<br>на неделю</small></div>
+      <div class="wk-list">${line(I.solid("dumbbell", 24), "lime", "Тренировки за 7 дней", d.n + " / " + d.goal)}${line(I.solid("flame", 24), "lime", "Калории сегодня", d.kcal.toLocaleString("ru-RU") + " / " + d.kcalGoal.toLocaleString("ru-RU"))}${line(I.svg("clock", 24), "gold", "Время за 7 дней", d.minutes ? S.fmtTime(d.minutes * 60) : d.n ? "не записано" : "0 мин")}</div><span class="feat-chev">${I.svg("right", 20)}</span></a>`;
+  }
+  function measure(kind, title, icon, items, fallback, unit) {
+    const vals = items.slice(-12).map(x => x.value), v = vals.length ? vals[vals.length - 1] : fallback, S = window.Stats, ch = S.change(items);
+    return `<a class="card ms" href="#/body/${kind}"><div class="ms-top"><span class="ms-ic">${icon}</span><div><small>${title}</small><b>${v ? window.Units.fmtMeasure(kind, v) : "Нет данных"}</b></div></div>
+      <div class="ms-bot">${vals.length > 1 ? window.Charts.spark(vals, { w: 92, h: 26, label: title + " по замерам" }) : `<span class="muted tiny">${v ? "Один замер" : "Запиши замер"}</span>`}${ch ? `<span class="ms-d">${S.fmtChange(window.Units.measureOut(kind, ch.delta), window.Units.measureUnit(kind), ch.since)}</span>` : ""}</div></a>`;
+  }
+  function planCard(FW, d, asg) {
+    const I = window.Icons, t = asg ? { href: "#/go/assigned/" + asg.id, title: asg.title, sub: "От тренера · " + asg.items.length + " упражн." } : d.today ? { href: d.today.go, title: d.today.title, sub: "Около " + d.today.minutes + " мин · " + d.today.count + " упражн." } : null;
+    return `<div class="card plan-card"><div class="row sec-row"><b>План на сегодня</b><a class="all" href="#/programs">Все${I.svg("right", 16)}</a></div>
+      ${t ? `<a class="plan-row" href="${FW.esc(t.href)}"><img src="img/${asg ? "prog-tech" : d.today ? d.today.img : "prog-start"}.jpg" alt=""><div class="rl-tx"><b>${FW.esc(t.title)}</b><div class="muted">${FW.esc(t.sub)}</div></div>${d.trained && !asg ? `<span class="done-ic" aria-label="Сегодня уже сделано">${I.svg("check", 20)}</span>` : `<span class="chev" aria-hidden="true">›</span>`}</a>` : `<a class="btn" href="#/me">Подобрать план</a>`}</div>`;
+  }
+  const dayRow = (href, cls, icon, title, value, side, pct, img) => `<a class="feat day-row ${cls}" href="${href}"><span class="dr-ic">${icon}</span><div class="dr-tx"><small>${title}</small><b>${value}</b><div class="bar"><i style="width:${pct}%"></i></div></div>${side ? `<span class="dr-side">${side}</span>` : ""}<img src="img/${img}.jpg" alt=""><span class="feat-chev">${window.Icons.svg("right", 20)}</span></a>`;
+  function chatCard(esc, cur, last) {
+    if (!cur) return "";
+    if (cur.status !== "active") return `<div class="card link-card"><b>Связь с тренером</b><p class="muted">Чат откроется, когда тренер примет запрос.</p></div>`;
+    return `<a class="card link-card" href="#/chat/${cur.id}"><b>Связь с тренером</b><div class="lc-row"><span class="avatar">${esc(initials(cur.with.name))}</span><div class="rl-tx"><b>${esc(cur.with.name)}</b><div class="muted lc-msg">${last ? (last.mine ? "Вы: " : "") + esc(last.body) : "Сообщений пока нет. Напиши первым"}</div></div>${last ? `<small class="muted">${clock(last.at)}</small>` : ""}</div></a>`;
+  }
   P.trainers = async function (FW) {
-    const nav = FW.nav();
-    if (!(await gate(FW, "Тренеры")) || FW.stale(nav)) return;
-    const { app, esc } = FW, acc = A();
-    const [sub, tl, ln, me] = await Promise.all([acc.subscription(), acc.trainers(), acc.links(), acc.trainerMe()]);
+    const nav = FW.nav(), acc = A();
+    if (acc.state.status === "unknown") { FW.app.innerHTML = '<div class="card"><p class="muted">Загружаю…</p></div>'; await acc.refresh(); }
     if (FW.stale(nav)) return;
-    if (!sub.ok || !tl.ok || !ln.ok) { app.innerHTML = `<h1>Тренеры</h1><div class="card"><p class="muted">${esc(errText(!sub.ok ? sub : !tl.ok ? tl : ln))}</p></div>`; return; }
+    const { app, esc } = FW;
+    if (acc.state.status !== "user") {
+      app.innerHTML = headHtml(esc, null) + (acc.state.status === "offline"
+        ? '<div class="card"><b>Сервер данных ещё подключается</b><p class="muted">Тренер и чат появятся, когда сервер заработает.</p></div>'
+        : `<div class="card empty-state"><span class="es-ic">${window.Icons.svg("lock", 28)}</span><b>Тренер и чат доступны после входа</b><p>Войди в аккаунт, чтобы продолжить.</p><a class="btn" href="#/account">Войти или зарегистрироваться</a></div>`) + hubPrograms(FW, false);
+      return;
+    }
+    const [sub, tl, ln, me, wt, ht, as] = await Promise.all([acc.subscription(), acc.trainers(), acc.links(), acc.trainerMe(), acc.measurements("weight"), acc.measurements("height"), acc.assignments()]);
+    if (FW.stale(nav)) return;
+    if (!sub.ok || !tl.ok || !ln.ok) { app.innerHTML = `<h1>Тренер</h1><div class="card"><p class="muted">${esc(errText(!sub.ok ? sub : !tl.ok ? tl : ln))}</p></div>`; return; }
     const personal = sub.data.tier === "personal", mine = ln.data.items.filter(l => l.role === "client"), prof = me.ok ? me.data.profile : null;
-    const myLinks = mine.length ? mine.map(l => `<div class="card"><div class="row"><div><b>${esc(l.with.name)}</b><div class="muted tiny">${STATUS[l.status]}</div></div>
-        <div>${l.status === "active" || l.status === "ended" ? `<a class="btn" href="#/chat/${l.id}">Чат</a>` : ""}${l.status === "requested" ? `<button class="ghost" data-end="${l.id}" type="button">Отменить</button>` : ""}${l.status === "active" ? ` <button class="ghost" data-end="${l.id}" type="button">Завершить</button>` : ""}</div></div></div>`).join("") : '<p class="muted">Пока никого.</p>';
+    // Главная связь: действующий тренер, иначе отправленный запрос. Завершённые и отклонённые ниже, их переписка доступна для чтения.
+    const cur = mine.find(l => l.status === "active") || mine.find(l => l.status === "requested") || null, past = mine.filter(l => l !== cur);
+    const curProf = cur && tl.data.items.find(t => t.id === cur.with.id);
+    const msgs = cur && cur.status === "active" ? await acc.messages(cur.id) : null;
+    if (FW.stale(nav)) return;
+    const last = msgs && msgs.ok && msgs.data.items.length ? msgs.data.items[msgs.data.items.length - 1] : null;
+    const asg = as.ok ? as.data.items.find(x => x.status === "new") || null : null;
+    const weights = wt.ok ? wt.data.items : [], heights = ht.ok ? ht.data.items : [];
+    const curCard = cur ? `<div class="card coach-card"><div class="cc-top"><span class="avatar lg">${esc(initials(cur.with.name))}</span><div class="cc-tx"><span class="muted tiny">Мой тренер</span><b>${esc(cur.with.name)}</b><span class="pill ${cur.status === "active" ? "done" : ""}">${STATUS[cur.status]}</span></div></div>
+        ${curProf ? `<details class="cc-prof"><summary>Профиль тренера</summary><p>${esc(curProf.bio)}</p>${curProf.specialties ? `<p class="muted tiny">${esc(curProf.specialties)}</p>` : ""}</details>` : ""}
+        <div class="cl-act wrap">${cur.status === "active" ? `<a class="btn" href="#/chat/${cur.id}">Чат с тренером</a> <button class="ghost" data-end="${cur.id}" type="button">Завершить</button>` : `<button class="ghost" data-end="${cur.id}" type="button">Отменить</button>`}</div></div>`
+      : `<div class="card empty-state"><span class="es-ic">${window.Icons.svg("user", 28)}</span><b>Тренер пока не назначен</b><p class="muted">${personal ? "Выбери тренера из списка ниже и отправь запрос." : "Запрос тренеру доступен с тарифом «Персональный тренер»."}</p>${personal ? "" : '<a class="btn" href="#/tariffs">Посмотреть тарифы</a>'}</div>`;
+    const pastLinks = past.length ? `<h2>Мои тренеры</h2>` + past.map(l => `<div class="card"><div class="row"><div><b>${esc(l.with.name)}</b><div class="muted tiny">${STATUS[l.status]}</div></div><div>${l.status === "ended" ? `<a class="btn ghost-btn" href="#/chat/${l.id}">Чат</a>` : ""}</div></div></div>`).join("") : "";
     const trainers = tl.data.items.length ? tl.data.items.map(t => `<div class="card"><b>${esc(t.name)}</b><p>${esc(t.bio)}</p>${t.specialties ? `<p class="muted tiny">${esc(t.specialties)}</p>` : ""}
         ${personal ? `<div class="row" style="gap:8px"><input data-note="${t.id}" aria-label="Сообщение тренеру (необязательно)" placeholder="Цель, ограничения (необязательно)" maxlength="300" style="flex:1"><button data-req="${t.id}" type="button">Запросить</button></div>`
           : `<a class="btn ghost-btn" href="#/tariffs">Нужна подписка «Персональный тренер»</a>`}</div>`).join("") : '<p class="muted">Подтверждённых тренеров пока нет.</p>';
     const coach = prof && prof.status === "approved";
-    app.innerHTML = `<a class="back" href="#/programs">← Тренировки</a><h1>Тренеры</h1>${window.Guide.tip("trainers")}${P.ideaChips(["A7", "K4"])}
-      <div class="card warn"><p class="muted" style="margin:0">${DISCLAIMER}</p></div>
-      ${coach ? `<a class="card row-link" href="#/coach"><span class="oi">${window.Icons.svg("users", 22)}</span><div class="rl-tx"><b>Кабинет тренера</b><div class="muted">Клиенты, дашборды, заметки</div></div><span class="pill">Открыть</span></a>` : ""}
-      <a class="card row-link" href="#/coach/demo"><span class="oi">${window.Icons.svg("activity", 22)}</span><div class="rl-tx"><b>Пример кабинета тренера</b><div class="muted">Посмотреть, как выглядит панель: сводка и дашборды на выдуманных клиентах</div></div><span class="chev" aria-hidden="true">›</span></a>
-      <h2>Мои тренеры</h2>${myLinks}<h2>Выбрать тренера</h2><div class="status" id="terr" role="alert"></div>${trainers}
-      <h2 id="become">Стать тренером</h2>${coach ? "" : '<p class="muted">Подайте заявку: после подтверждения администратором в меню появится вкладка «Клиенты» с кабинетом.</p>'}${prof ? `<div class="card"><p>Ваша заявка: <b>${{ pending: "на проверке", approved: "подтверждена", rejected: "отклонена" }[prof.status]}</b>.</p>${prof.status === "rejected" ? "<p class='muted'>Можно исправить описание и подать снова.</p>" : ""}</div>` : ""}
-      ${coach ? "" : `<form id="apply" class="card"><label for="tbio"><b>О себе</b></label><textarea id="tbio" name="bio" rows="3" maxlength="1000" placeholder="Опыт, образование, с кем работаете (от 20 символов)">${prof ? esc(prof.bio) : ""}</textarea>
-        <label for="tspec"><b>Специализация</b></label><input id="tspec" name="spec" maxlength="200" placeholder="Например: сила, похудение, растяжка" value="${prof ? esc(prof.specialties) : ""}" style="width:100%">
-        <div class="status" id="aerr" role="alert"></div><button type="submit">Отправить заявку</button><p class="muted tiny">Заявку подтверждает администратор.</p></form>`}`;
-    app.querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { await acc.linkAction(b.dataset.end, "end"); P.trainers(FW); });
-    app.querySelectorAll("[data-req]").forEach(b => b.onclick = async () => {
-      const note = app.querySelector(`[data-note="${b.dataset.req}"]`).value.trim(), r = await acc.requestTrainer(b.dataset.req, note);
-      if (!r.ok) { document.getElementById("terr").textContent = errText(r); return; }
-      window.FX.toast("Запрос отправлен", "mail"); P.trainers(FW);
-    });
-    const ap = document.getElementById("apply");
-    if (ap) ap.onsubmit = async ev => {
-      ev.preventDefault();
-      const f = ev.target.elements, r = await acc.trainerApply(f.bio.value, f.spec.value);
-      if (!r.ok) { document.getElementById("aerr").textContent = errText(r); return; }
-      window.FX.toast("Заявка отправлена", "check"); P.trainers(FW);
-    };
+    const I = window.Icons;
+    function progressView(d) {
+      const sl = d.sleep;
+      return `${cur ? "" : curCard}${weekCard(d)}
+        <div class="ms-pair">${measure("weight", "Вес", I.svg("scale", 24), weights, d.me && d.me.weight, "кг")}${measure("height", "Рост", I.svg("activity", 24), heights, d.me && d.me.height, "см")}</div>
+        ${planCard(FW, d, asg)}
+        ${dayRow("#/food", "dr-food", I.svg("apple", 26), "Питание", d.kcal.toLocaleString("ru-RU") + " / " + d.kcalGoal.toLocaleString("ru-RU") + " ккал", "", d.kcalGoal ? Math.min(100, Math.round(d.kcal / d.kcalGoal * 100)) : 0, "plate")}
+        ${dayRow("#/sleep", "dr-sleep", I.svg("moon", 26), "Сон", sl ? num1(sl.hours) + " ч" : "Нет записи", "Цель: 7–8 ч", sl ? Math.min(100, Math.round(sl.hours / 8 * 100)) : 0, "bed")}
+        ${chatCard(esc, cur, last)}
+        ${cur ? curCard : ""}
+        <div class="card warn"><p class="muted" style="margin:0">${DISCLAIMER}</p></div>
+        ${hubPrograms(FW, true)}
+        ${pastLinks}
+        ${coach ? hubRow("#/coach", "users", "Кабинет тренера", "Клиенты, дашборды, заметки", "Открыть") : ""}
+        ${cur ? `<details class="more"><summary>Выбрать другого тренера</summary><div class="status" id="terr" role="alert"></div>${trainers}</details>` : `<h2>Выбрать тренера</h2><div class="status" id="terr" role="alert"></div>${trainers}`}
+        ${hubRow("#/coach/demo", "activity", "Пример кабинета тренера", "Посмотреть, как выглядит панель: сводка и дашборды на выдуманных клиентах")}
+        <h2 id="become">Стать тренером</h2>${coach ? "" : '<p class="muted">Подайте заявку: после подтверждения администратором в Профиле появится «Кабинет тренера».</p>'}${prof ? `<div class="card"><p>Ваша заявка: <b>${{ pending: "на проверке", approved: "подтверждена", rejected: "отклонена" }[prof.status]}</b></p></div>` : ""}
+        ${coach ? "" : `<form id="apply" class="card"><label for="tbio"><b>О себе</b></label><textarea id="tbio" name="bio" rows="3" maxlength="1000" placeholder="Опыт, образование, с кем работаете (от 20 символов)">${prof ? esc(prof.bio) : ""}</textarea>
+          <label for="tspec"><b>Специализация</b></label><input id="tspec" name="spec" maxlength="200" placeholder="Например: сила, похудение, растяжка" value="${prof ? esc(prof.specialties) : ""}" style="width:100%">
+          <div class="status" id="aerr" role="alert"></div><button type="submit">Отправить заявку</button><p class="muted tiny">Заявку подтверждает администратор.</p></form>`}`;
+    }
+    function foodView(d) {
+      const cell = (l, v) => `<div class="tr-c"><b>${v} г</b><small>${l}</small></div>`;
+      return `<div class="card"><b class="hd">${I.svg("apple", 22)}Питание сегодня</b><div class="big">${d.kcal.toLocaleString("ru-RU")}</div><div class="muted">из ${d.kcalGoal} ккал</div><div class="bar thick"><i style="width:${d.kcalGoal ? Math.min(100, Math.round(d.kcal / d.kcalGoal * 100)) : 0}%"></i></div>
+        <div class="trio" style="margin-top:12px">${cell("Белки", d.sum.p)}${cell("Жиры", d.sum.f)}${cell("Углеводы", d.sum.c)}</div></div>
+        <a class="btn wide-btn" href="#/food">Открыть дневник</a><p class="muted tiny">Дневник хранится на этом устройстве: тренер его пока не видит. Он видит тренировки, вес и рост, если ты разрешил.</p>`;
+    }
+    function sleepView(d) {
+      const rec = d.sleepWeek.filter(x => x.hours > 0), avg = rec.length ? Math.round(rec.reduce((a, x) => a + x.hours, 0) / rec.length * 10) / 10 : null;
+      return `<div class="card"><b class="hd">${I.svg("moon", 22)}Сон за неделю</b><div class="big small">${avg === null ? "Нет записей" : num1(avg) + " ч"}</div><div class="muted">${avg === null ? "Запиши, как спал: советы подстроятся" : "В среднем за ночь. Цель: 7–8 ч"}</div>
+        <div class="m-bars sleep-bars" role="img" aria-label="Сон по дням: ${d.sleepWeek.map(x => x.label + " " + x.hours).join(", ")}">${d.sleepWeek.map(x => `<span><i style="height:${x.hours ? Math.max(10, Math.round(x.hours / 10 * 100)) : 4}%"></i><small>${x.label}</small></span>`).join("")}</div></div>
+        <a class="btn wide-btn" href="#/sleep">Записать сон</a>`;
+    }
+    function chatView() {
+      if (!cur) return curCard;
+      return `${chatCard(esc, cur, last)}${cur.status === "active" ? `<a class="btn wide-btn" href="#/chat/${cur.id}">Открыть чат</a><p class="muted tiny">В чате можно выбрать, что видит тренер: цели, тренировки, вес и рост.</p>` : ""}`;
+    }
+    function draw() {
+      const d = FW.clientDay();
+      app.innerHTML = `${headHtml(esc, cur)}${cur ? "" : window.Guide.tip("trainers")}
+        <div class="pill-tabs" id="hviews" role="group" aria-label="Разделы кабинета">${HUB_VIEWS.map(v => `<button type="button" class="${hub.view === v[0] ? "on" : ""}" data-v="${v[0]}" aria-pressed="${hub.view === v[0]}">${v[1]}</button>`).join("")}</div>
+        ${hub.view === "food" ? foodView(d) : hub.view === "sleep" ? sleepView(d) : hub.view === "chat" ? chatView() : progressView(d)}`;
+      app.querySelectorAll("#hviews [data-v]").forEach(b => b.onclick = () => { hub.view = b.dataset.v; draw(); });
+      app.querySelectorAll("[data-end]").forEach(b => b.onclick = async () => { await acc.linkAction(b.dataset.end, "end"); P.trainers(FW); });
+      app.querySelectorAll("[data-req]").forEach(b => b.onclick = async () => {
+        const note = app.querySelector(`[data-note="${b.dataset.req}"]`).value.trim(), r = await acc.requestTrainer(b.dataset.req, note);
+        if (!r.ok) { document.getElementById("terr").textContent = errText(r); return; }
+        window.FX.toast("Запрос отправлен", "mail"); P.trainers(FW);
+      });
+      const ap = document.getElementById("apply");
+      if (ap) ap.onsubmit = async ev => {
+        ev.preventDefault();
+        const f = ev.target.elements, r = await acc.trainerApply(f.bio.value, f.spec.value);
+        if (!r.ok) { document.getElementById("aerr").textContent = errText(r); return; }
+        window.FX.toast("Заявка отправлена", "check"); P.trainers(FW);
+      };
+    }
+    draw();
   };
 
   // ---- чат ----
@@ -142,7 +233,7 @@
     if (FW.stale(nav)) return;
     if (!l) return FW.notFound();
     const isClient = l.role === "client", closed = l.status !== "active";
-    app.innerHTML = `<a class="back" href="${isClient ? "#/trainers" : "#/coach"}">← Назад</a><h1>${esc(l.with.name)}</h1><p class="muted tiny">${DISCLAIMER}</p>
+    app.innerHTML = `<a class="back" href="${isClient ? "#/trainers" : "#/client/" + esc(String(l.id))}">← Назад</a><h1>${esc(l.with.name)}</h1><p class="muted tiny">${DISCLAIMER}</p>
       ${isClient && !closed ? `<div class="card"><b>Что видит тренер</b><label class="chk"><input type="checkbox" id="sg" ${l.shareGoals ? "checked" : ""}> Цели, уровень и ограничения</label><label class="chk"><input type="checkbox" id="sr" ${l.shareResults ? "checked" : ""}> Тренировки, вес и рост</label><p class="muted tiny">По умолчанию тренер ничего не видит. Согласие можно отозвать в любой момент.</p></div>` : ""}
       <div class="chat" id="msgs" aria-live="polite"></div>
       ${closed ? `<p class="muted">Переписка завершена: сообщения доступны только для чтения.</p>` : `<form id="mform" class="row" style="gap:8px"><input name="body" maxlength="2000" placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" style="flex:1"><button type="submit">Отправить</button></form><div class="status" id="merr" role="alert"></div>`}`;

@@ -88,7 +88,7 @@ const submit = (w, form) => form.dispatchEvent(new w.Event("submit", { cancelabl
   await press(a.w, { id: 9001, name: "Марат Ким", username: "marat_fit" });
   const opts = a.w.__tgCalls[a.w.__tgCalls.length - 1];
   ok(opts.client_id === 8927501590 && opts.scope.includes("write") && typeof opts.nonce === "string" && opts.nonce.length >= 16, "в Telegram передаются Client ID, право писать боту и одноразовое значение");
-  ok(await until(() => a.w.Account.state.status === "user" && a.w.location.hash === "#/rating"), "вход через Telegram выполнен, открыт рейтинг");
+  ok(await until(() => a.w.Account.state.status === "user" && a.w.location.hash === "#/"), "вход через Telegram выполнен, человек вернулся туда, где попросили войти");
   ok(a.w.Account.state.user.name === "Марат Ким" && a.w.Account.state.user.email === null && a.w.Account.state.user.telegram.linked, "аккаунт создан без почты, имя из Telegram");
   await go(a.w, "#/account");
   ok(await until(() => /Вход через Telegram · Telegram @marat_fit/.test(text(a.w, "main"))) && !$(a.w, ".tg-btn"), "в аккаунте видно вход через Telegram, привязывать нечего");

@@ -19,8 +19,8 @@
     } catch (e) { return { ok: false, status: 0, error: "offline", data: null }; }
   }
 
-  // Подписчики узнают о любой смене входа, имени, участия в рейтинге и ролей (администратор, тренер, тариф).
-  const sig = s => JSON.stringify([s.status, s.user && [s.user.name, s.user.ratingOptIn, s.user.isAdmin, s.user.isTrainer, s.user.tier, s.user.tierUntil]]);
+  // Подписчики узнают о любой смене человека, имени, участия в рейтинге, ролей (администратор, тренер, тариф) и серверных показателей.
+  const sig = s => JSON.stringify([s.status, s.user && [s.user.id, s.user.name, s.user.ratingOptIn, s.user.isAdmin, s.user.isTrainer, s.user.tier, s.user.tierUntil], s.stats]);
   function set(next) {
     const before = sig(state);
     Object.assign(state, next);
@@ -58,8 +58,9 @@
     return out.slice(-60);
   }
 
+  const WORKOUTS_LIMIT = 1000, SESSIONS_LIMIT = 300; // столько строк сервер отдаёт за раз
   const A = {
-    state, api, refresh, profileFromLocal, workoutsFromLog,
+    state, api, refresh, profileFromLocal, workoutsFromLog, WORKOUTS_LIMIT, SESSIONS_LIMIT,
     onChange: f => listeners.push(f),
     // настройки (имя бота), вход и привязка Telegram
     config: () => (cfgPromise || (cfgPromise = api("GET", "/api/config").then(r => (r.ok ? r.data : { telegramEnabled: false, telegramClientId: null })))),
@@ -67,7 +68,8 @@
     telegramLogin: idToken => api("POST", "/api/auth/telegram", { id_token: idToken }),
     register: (email, password, name) => ok(api("POST", "/api/auth/register", { email, password, name })),
     login: (email, password) => ok(api("POST", "/api/auth/login", { email, password })),
-    logout: () => ok(api("POST", "/api/auth/logout", {})),
+    // Вышел, значит, вышел: экран становится гостевым сразу, даже если следующий запрос к серверу уже не пройдёт.
+    logout: async () => { const r = await api("POST", "/api/auth/logout", {}); if (r.ok) set({ status: "anon", user: null, profile: null, stats: null }); return r; },
     setRating: v => ok(api("PATCH", "/api/me", { ratingOptIn: !!v })),
     saveProfile: p => api("PATCH", "/api/me", { profile: p }),
     deleteAccount: (password, confirm) => ok(api("DELETE", "/api/me", confirm ? { confirm } : { password })),
@@ -76,9 +78,11 @@
     deleteMeasurement: id => api("DELETE", "/api/measurements/" + id),
     leaderboard: period => api("GET", "/api/leaderboard?period=" + period),
     recordWorkout: w => (state.status === "user" ? api("POST", "/api/workouts", w) : Promise.resolve({ ok: false, status: 0, error: "not-signed-in" })),
+    workouts: () => api("GET", "/api/workouts?limit=" + WORKOUTS_LIMIT),
+    deleteWorkout: day => api("DELETE", "/api/workouts?day=" + encodeURIComponent(day)),
     syncWorkouts: items => api("POST", "/api/workouts/sync", { items }),
     postSession: s => api("POST", "/api/sessions", s),
-    sessions: () => api("GET", "/api/sessions?limit=300"),
+    sessions: () => api("GET", "/api/sessions?limit=" + SESSIONS_LIMIT),
     deleteSession: id => api("DELETE", "/api/sessions/" + id),
     // тарифы и программы
     subscription: () => api("GET", "/api/subscription"),

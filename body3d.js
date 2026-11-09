@@ -115,7 +115,7 @@
     });
     if (!el.isConnected) throw new Error("gone");
     const names = o.labels || {};
-    const HL = new THREE.Color(cssColor("--accent-2", "#FF6A2B")), HOVER = new THREE.Color("#E07A5F");
+    const HL = new THREE.Color(cssColor("--accent-2", "#7ED321")), HOVER = new THREE.Color("#E07A5F");
 
     const W0 = () => Math.max(240, el.clientWidth || 320), H0 = () => Math.round(Math.min(560, W0() * 1.35));
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });

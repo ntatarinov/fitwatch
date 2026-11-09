@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "note": "Треки для Табаты. Все CC0 (общественное достояние): можно в коммерческом приложении без указания авторов, авторов всё равно показываем. Источники и проверка лицензий: docs/audio-licenses.md",
+  "default": "dnb",
+  "programs": { "full": "electro", "legs": "metal", "core": "trance", "quiet": "disco", "upper": "industrial" },
+  "tracks": {
+    "electro": { "title": "High Technologic Beat Explosion", "artist": "Loyalty Freak Music", "style": "Электро", "bpm": 140, "license": "CC0 1.0", "file": "music/v1/electro.mp3",
+      "url": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROBOT_DANCE_/Loyalty_Freak_Music_-_ROBOT_DANCE__-_02_High_Technologic_Beat_Explosion/" },
+    "metal": { "title": "GIGA METAL", "artist": "Loyalty Freak Music", "style": "Металл", "bpm": 140, "license": "CC0 1.0", "file": "music/v1/metal.mp3",
+      "url": "https://freemusicarchive.org/music/Loyalty_Freak_Music/HYPER_METAL_/Loyalty_Freak_Music_-_HYPER_METAL__-_07_GIGA_METAL/" },
+    "trance": { "title": "Ascend", "artist": "Tricks & Traps", "style": "Транс", "bpm": 130, "license": "CC0 1.0", "file": "music/v1/trance.mp3",
+      "url": "https://opengameart.org/content/free-rhythm-game-music-pack-1" },
+    "disco": { "title": "Last Energy For The Day", "artist": "Loyalty Freak Music", "style": "Диско-рок", "bpm": 168, "license": "CC0 1.0", "file": "music/v1/disco.mp3",
+      "url": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROLLER_DISCO_DANCE_DANCE/Loyalty_Freak_Music_-_ROLLER_DISCO_DANCE_DANCE_-_08_Last_Energy_For_The_Day/" },
+    "industrial": { "title": "Lost On The Freeway", "artist": "HoliznaCC0", "style": "Индастриал-бит", "bpm": 144, "license": "CC0 1.0", "file": "music/v1/industrial.mp3",
+      "url": "https://freemusicarchive.org/music/holiznacc0/lost/lost-on-the-freeway/" },
+    "dnb": { "title": "Final Hour", "artist": "isaiah658", "style": "Драм-н-бейс", "bpm": 169, "license": "CC0 1.0", "file": "music/v1/dnb.mp3",
+      "url": "https://opengameart.org/content/final-hour" }
+  }
+}

@@ -57,7 +57,30 @@ test("отметки готовых программ считаются трен
   const s = [ses("2026-11-02", [{ ex: "bench", name: "Жим", sets: sets([8, 60]) }], 2400)];
   const r = S.summarize(s, log, "week", TODAY, muscleOf);
   assert.deepEqual([r.workouts, r.sessions, r.marks, r.tonnage, r.minutes], [2, 1, 1, 480, 40]);
-  assert.equal(S.summarize([], log, "week", TODAY, muscleOf).workouts, 1);
+  assert.equal(S.summarize([], log, "week", TODAY, muscleOf).workouts, 2, "день с привязанной записью считается, даже если сама запись ещё не пришла на устройство");
+});
+
+test("тренировка — это день: вторая запись за день дополняет его, как на сервере", () => {
+  const two = [ses("2026-11-01", [{ ex: "bench", name: "Жим", sets: sets([8, 60]) }], 1200), ses("2026-11-01", [{ ex: "squat", name: "Присед", sets: sets([5, 100]) }], 600)];
+  const log = [{ date: "2026-11-01", p: "start", d: "d1", sid: two[0].id }, { date: "2026-10-31", p: "start", d: "d2" }, { date: "2026-10-31", p: "free", d: "log" }];
+  assert.deepEqual(S.workoutDays(two, log), ["2026-10-31", "2026-11-01"]);
+  const r = S.summarize(two, log, "week", TODAY, muscleOf);
+  assert.deepEqual([r.workouts, r.sessions, r.marks, r.minutes, r.tonnage], [2, 2, 1, 30, 980], "день один, записи и минуты обе");
+  const mixed = S.summarize(two, [{ date: "2026-11-01", p: "start", d: "d1" }], "week", TODAY, muscleOf);
+  assert.deepEqual([mixed.workouts, mixed.marks], [1, 0], "отмеченный день с записью не считается днём без записи");
+  assert.equal(S.weekly(two, log, TODAY, 1)[0].workouts, 2, "столбики недели считают так же");
+  assert.deepEqual(S.workoutDays(null, [{ date: "мусор" }, null, { date: "2026-11-01" }]), ["2026-11-01"]);
+});
+
+test("изменение замера: всегда с периодом, от первого замера к последнему", () => {
+  const items = [{ day: "2026-09-27", value: 68.4 }, { day: "2026-10-27", value: 67.2 }, { day: "2026-11-04", value: 66.3 }];
+  assert.deepEqual(S.change(items), { delta: -2.1, since: "2026-09-27" });
+  assert.equal(S.change(items.slice(0, 1)), null, "один замер: изменения нет");
+  assert.equal(S.change([]), null);
+  const nb = s => s.replace(/\u00A0/g, " ");
+  assert.equal(nb(S.fmtChange(-2.1, "кг", "2026-09-27")), "−2,1 кг с 27 сентября");
+  assert.equal(nb(S.fmtChange(1.5, "кг", "2026-03-01")), "+1,5 кг с 1 марта");
+  assert.equal(nb(S.fmtChange(0, "см", "2026-12-31")), "0 см с 31 декабря");
 });
 
 test("по неделям: восемь столбцов, последний кончается сегодня", () => {

@@ -23,6 +23,9 @@ const PAIRS = [
   ["text", "bg"], ["text", "surface"], ["text", "surface-2"], ["muted", "bg"], ["muted", "surface"], ["muted", "surface-2"],
   ["accent-text", "surface"], ["accent-text", "bg"], ["accent-text", "accent-soft"], ["on-accent", "accent"],
   ["ok", "ok-soft"], ["warn", "warn-soft"], ["info", "info-soft"], ["info", "surface"],
+  ["m-steps", "m-steps-soft"], ["m-dist", "m-dist-soft"], ["m-kcal", "m-kcal-soft"], ["m-act", "m-act-soft"], ["m-work", "m-work-soft"], ["m-lvl", "m-lvl-soft"],
+  ["muted", "m-steps-soft"], ["muted", "m-dist-soft"], ["muted", "m-kcal-soft"], ["muted", "m-act-soft"], ["muted", "m-work-soft"], ["muted", "m-lvl-soft"],
+  ["m-steps", "surface"], ["m-dist", "surface"], ["m-kcal", "surface"], ["m-act", "surface"], ["m-work", "surface"], ["m-lvl", "surface"],
 ];
 for (const [name, set] of [["светлая тема", light], ["тёмная (по системе)", darkAuto], ["тёмная (выбрана вручную)", darkForced]]) {
   test("контраст 4,5:1 для основных пар: " + name, () => {

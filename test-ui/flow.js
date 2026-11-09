@@ -32,7 +32,7 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   const { w, errors } = load();
   await tick(w, 20);
   // 1. главная без анкеты
-  ok(/Подобрать план/.test(text(w, "main")), "главная: предложение подобрать план");
+  ok(!/Подобрать план/.test(text(w, "main")) && !$(w, ".tiles") && !$(w, ".path"), "главная: нет карточек плана, программ и ступеней, они в «Тренировках»");
 
   // 2. анкета -> план
   await go(w, "#/me");
@@ -72,19 +72,15 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   ok(/Достижение: Первый шаг/.test(text(w, ".toasts")), "уведомление о достижении «Первый шаг»");
   ok(state(w).seen.includes("first") && state(w).seen.includes("plan"), "достижения записаны как показанные");
   await go(w, "#/");
-  ok($$(w, 'main a.card[href="#/pd/w2"]').length === 1, "главная ведёт к следующему дню плана");
-  ok(!!$(w, ".ring .val") && /1\/4/.test(text(w, ".ring .num")), "главная: кольцо недели 1/4");
-  ok(!!$(w, ".flame") && !$(w, ".flame.off") && text(w, ".streak .n") === "1", "главная: огонёк серии 1");
-  ok($$(w, ".dot").length === 7 && $$(w, ".dot.done").length === 1 && $$(w, ".dot.today").length === 1, "главная: 7 точек недели, сегодня отмечено");
+  ok(!$(w, 'main a.card[href="#/pd/w2"]') && !$(w, ".today"), "главная: карточки «Сегодня по плану» нет");
+  ok(!$(w, ".ring") && !$(w, ".streak") && !$(w, ".dot") && !$(w, ".progress-card"), "главная: общего прогресса (кольцо недели, серия, точки) нет");
   await tick(w, 120);
-  ok(/%$/.test($(w, ".xp > i").style.width) && $(w, ".xp > i").style.width !== "0%", "главная: шкала уровня заполнилась");
-  ok(/Уровень 1 · Новичок/.test(text(w, "main")) && /Следующее достижение/.test(text(w, "main")), "главная: уровень и подсказка достижения");
 
   // 4. каталог и модель тела
   await go(w, "#/library");
   ok($$(w, "#bodywrap .mz").length === 9 && $$(w, "#bodywrap .ml").length === 9 && /Квадрицепс/.test(text(w, "#bodywrap")), "манекен спереди: 9 мышц, у каждой подпись");
   const total = Number(/из (\d+)/.exec(text(w, "#libcount"))[1]);
-  ok(total === 43, "в каталоге 43 упражнения");
+  ok(total === 46 && total === w.Catalog.EXERCISES.length, "в каталоге 46 упражнений (43 + марш, звёздочка без прыжков и бой с тенью для Табаты)");
   const chest = $(w, '.mz[data-m="chest"]');
   click(w, chest);
   ok($$(w, ".mz.on").length === 1 && /Грудь/.test(text(w, ".ml.on")) && /Грудь/.test(text(w, "#musclesel")), "выбрана грудь: подсвечены мышца и подпись");
@@ -163,7 +159,7 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   ff3.elements.name.value = "Только калории"; ff3.elements.kcal.value = "120";
   ff3.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await tick(w);
   ok(state(w).food.length === 4 && state(w).food[3].p === undefined && /только калории/.test(text(w, "main")), "своё блюдо без БЖУ: только калории");
-  ok(/из 2\d\d\d ккал|ккал из/.test(text(w, "main")) && /Записей только с калориями \(без БЖУ\): 1/.test(text(w, "main")), "итоги учитывают записи без БЖУ отдельно");
+  ok(/Цель: 2\d\d\d ккал/.test(text(w, "main")) && /Записей только с калориями \(без БЖУ\): 1/.test(text(w, "main")), "итоги учитывают записи без БЖУ отдельно");
   click(w, $(w, "[data-del]")); await tick(w);
   ok(state(w).food.length === 3, "удаление записи");
   click(w, $(w, "#usetg")); await tick(w);
@@ -171,7 +167,7 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
 
   // 7. профиль и отчёт
   await go(w, "#/profile");
-  ok(/Моя цель и параметры/.test(text(w, "main")) && /Мой план · День 1/.test(text(w, "main")), "профиль: анкета и история по плану");
+  ok(/Моя цель и параметры/.test(text(w, "main")) && !/Мой план · День 1/.test(text(w, "main")) && !/Тренировки \(\d+\)/.test(text(w, "main")), "профиль: анкета есть, списка тренировок и истории по плану нет");
   ok(/## Анкета/.test($(w, "#rep").value) && /Мой план: День 1/.test($(w, "#rep").value) && /Б \d/.test($(w, "#rep").value), "отчёт содержит анкету, план и БЖУ");
   ok(!/Claude/.test(text(w, "main")), "в профиле нет упоминания Claude");
 
@@ -242,9 +238,9 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   await go(w, "#/ideas/K5");
   ok(!!$(w, "#idea-K5.hl"), "идеи: ссылка с номером подсвечивает идею");
   await go(w, "#/library");
-  ok(!!$(w, ".idea-chip"), "на экране каталога есть метка идеи команды");
+  ok(!!$(w, ".idea-chip") && /Идея (Сани|Айдархана)/.test(text(w, ".idea-row")), "на экране каталога есть метка идеи команды");
   await go(w, "#/");
-  ok(/Идеи команды/.test(text(w, "main")), "главная ведёт в «Идеи команды»");
+  ok(!/Идеи команды/.test(text(w, "main")) && !$(w, 'main a[href="#/ideas"]'), "главная: карточки «Идеи команды» нет, она в профиле");
 
   // 7d. сон
   await go(w, "#/sleep");
@@ -254,9 +250,11 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   await tick(w, 30);
   ok(state(w).sleep.length === 1 && state(w).sleep[0].hours === 5 && /5\s*ч|5<\/b> ч/.test(w.document.body.innerHTML), "сон: запись сохранена");
   await go(w, "#/checkin");
+  $(w, "#ci").dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true })); await tick(w, 30);
+  ok(/Сегодня мягко: мало сна|Ты спал меньше 6 часов|уже засчитана|Сегодня всё сделано/.test(text(w, ".hero")), "после отзыва совет дня учитывает недосып (или тренировка уже была)");
   await go(w, "#/");
-  ok(/Сегодня мягко: мало сна|Ты спал меньше 6 часов|уже засчитана|Сегодня всё сделано/.test(text(w, ".hero")), "совет дня учитывает недосып (или тренировка уже была)");
-  ok(!!$(w, 'a.card[href="#/sleep"]') && /Сон/.test(text(w, 'a.card[href="#/sleep"]')), "на главной есть карточка сна");
+  ok(!$(w, ".hero") && !!$(w, 'main .fb-link[href="#/checkin"]') && $$(w, "main > *").slice(-1)[0].classList.contains("fb-row") && /Оставить отзыв/.test(text(w, ".fb-link")), "на главной совета дня нет, в самом низу маленькая ссылка «Оставить отзыв»");
+  ok(!$(w, 'a.card[href="#/sleep"]') && !!$(w, ".balance .bal-row.m-sleep") && $(w, ".bal-row.m-sleep").getAttribute("href") === "#/sleep", "на главной сон в «Вашем балансе за день», ведёт на страницу сна");
 
   // 8. старые маршруты работают
   for (const h of ["#/programs", "#/p/start", "#/d/start/d1", "#/e/start/squat", "#/trainer", "#/checkin", "#/plan"]) {

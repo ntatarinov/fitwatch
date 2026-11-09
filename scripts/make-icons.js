@@ -1,4 +1,4 @@
-// Рисует иконки приложения (PNG) без внешних библиотек: кольцо активности и гантель на оранжевом фоне.
+// Рисует иконки приложения (PNG) без внешних библиотек: кольцо активности и гантель на тёмном фоне с лаймовым акцентом.
 // Запуск: node scripts/make-icons.js. Результат лежит в icons/ и закоммичен; скрипт нужен, чтобы пересобрать иконки.
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const OUT = path.join(__dirname, "..", "icons");
@@ -25,7 +25,7 @@ function png(size, pixel) {
 }
 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const BG1 = [255, 128, 66], BG2 = [208, 56, 6], ACC = [255, 255, 255], ACC2 = [255, 255, 255], TRK = [255, 255, 255];
+const BG1 = [34, 40, 28], BG2 = [11, 12, 10], ACC = [200, 245, 96], ACC2 = [126, 211, 33], TRK = [255, 255, 255];
 const inRound = (x, y, x0, y0, x1, y1, r) => {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
   const cx = Math.min(Math.max(x, x0 + r), x1 - r), cy = Math.min(Math.max(y, y0 + r), y1 - r);

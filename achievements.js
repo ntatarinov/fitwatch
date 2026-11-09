@@ -28,7 +28,7 @@
     { id: "w10", icon: "dumbbell", title: "10 тренировок", hint: "Десять тренировок всего", test: s => s.workouts >= 10 },
     { id: "w25", icon: "trophy", title: "25 тренировок", hint: "Двадцать пять тренировок всего", test: s => s.workouts >= 25 },
     { id: "plan", icon: "target", title: "Есть цель", hint: "Подбери план в анкете", test: s => !!s.hasPlan },
-    { id: "checkin5", icon: "book", title: "Знаю себя", hint: "Заполни пять отзывов за день", test: s => s.checkins >= 5 },
+    { id: "checkin5", icon: "book", title: "Знаю себя", hint: "Заполните отзыв в пять разных дней", test: s => s.checkins >= 5 },
     { id: "food3", icon: "food", title: "Слежу за питанием", hint: "Записывай еду три разных дня", test: s => s.foodDays >= 3 },
     { id: "videos5", icon: "play", title: "Изучаю технику", hint: "Досмотри пять видео упражнений", test: s => s.videos >= 5 },
     { id: "p100", icon: "star", title: "100 баллов", hint: "Набери 100 баллов", test: s => s.points >= 100 },

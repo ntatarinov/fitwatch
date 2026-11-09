@@ -127,7 +127,7 @@ async function register(w, name, email) {
   await go(trn.w, "#/coach");
   ok(await until(() => /Новые запросы \(1\)/.test(text(trn.w, "main")) && /Хочу набрать массу/.test(text(trn.w, "main"))), "тренер видит запрос с сообщением клиента");
   click(trn.w, $(trn.w, '[data-act="accept"]'));
-  ok(await until(() => $$(trn.w, ".client").length === 1 && /Мои клиенты/.test(text(trn.w, "main"))), "тренер принял запрос: клиент в списке");
+  ok(await until(() => $$(trn.w, ".client").length === 1), "тренер принял запрос: клиент в списке");
   const linkId = $(trn.w, 'a[href^="#/chat/"]').getAttribute("href").split("/")[2];
   await go(trn.w, "#/chat/" + linkId);
   ok(await until(() => !!$(trn.w, "#mform")), "тренер открыл чат");
@@ -185,12 +185,19 @@ async function register(w, name, email) {
   await db.query("INSERT INTO workout_sessions(id, user_id, day, duration_sec, title, items, tonnage_kg, sets) VALUES ('00000000-0000-4000-8000-0000000000a1', $1, current_date, 3300, 'Грудь и трицепс', $2::jsonb, 1335, 3)",
     [aid, JSON.stringify([{ ex: "db_bench", name: "Жим гантелей лёжа", sets: [{ reps: 8, kg: 60 }, { reps: 8, kg: 60 }, { reps: 6, kg: 62.5 }] }])]);
   await reopen(trn.w, "#/coach");
-  ok(await until(() => $$(trn.w, ".client").length === 3 && $$(trn.w, ".kpis .kpi").length === 4), "дашборд кабинета: три клиента и четыре показателя");
+  ok(await until(() => $$(trn.w, ".client").length === 3 && /Клиентов/.test(text(trn.w, ".mini-kpis"))), "вкладка «Клиенты»: три клиента и краткая сводка");
+  ok($$(trn.w, "#cviews [data-v]").map(b => b.textContent.trim()).join("|") === "Клиенты|Программы|Аналитика", "в кабинете вкладки «Клиенты», «Программы», «Аналитика»");
+  click(trn.w, $(trn.w, '#cviews [data-v="analytics"]'));
+  ok(await until(() => $$(trn.w, ".kpis .kpi").length === 4), "вкладка «Аналитика»: четыре показателя");
   const kv = $$(trn.w, ".kpis .kv").map(e => e.textContent);
   ok(kv[0] === "3" && kv[1] === "1 из 1" && kv[2] === "100%", "показатели: 3 клиента, 1 из 1 тренировался, регулярность 100%: " + kv.join("|"));
   ok(/2 клиента без доступа/.test(text(trn.w, ".kpis")), "видно, сколько клиентов не открыли результаты");
-  ok($$(trn.w, ".client .cl-bars svg.mini").length === 1 && $$(trn.w, ".client .cl-lock").length === 2, "у клиента с доступом мини-график, у остальных замок");
   ok(!!$(trn.w, ".card svg.bars:not(.mini)") && /Тренировки клиентов по неделям/.test(text(trn.w, "main")), "общий график по неделям");
+  click(trn.w, $(trn.w, '#cviews [data-v="programs"]'));
+  ok(await until(() => /Назначить тренировку/.test(text(trn.w, "main")) && $$(trn.w, 'main a[href^="#/client/"]').length === 3), "вкладка «Программы»: все клиенты ведут в карточку, где назначают тренировку");
+  click(trn.w, $(trn.w, '#cviews [data-v="clients"]'));
+  ok(await until(() => $$(trn.w, ".client").length === 3), "назад на вкладку «Клиенты»");
+  ok($$(trn.w, ".client .cl-bars svg.mini").length === 1 && $$(trn.w, ".client .cl-lock").length === 2, "у клиента с доступом мини-график, у остальных замок");
   click(trn.w, $$(trn.w, "#cfilters [data-f]").find(b => b.dataset.f === "locked"));
   ok(await until(() => $$(trn.w, ".client").length === 2 && !/Алия/.test(text(trn.w, "#clist"))), "фильтр «Нет доступа» оставляет двух клиентов");
   click(trn.w, $$(trn.w, "#cfilters [data-f]").find(b => b.dataset.f === "all"));
@@ -199,7 +206,7 @@ async function register(w, name, email) {
   ok($$(trn.w, ".client").length === 1 && /Клиент Алия/.test(text(trn.w, "#clist")), "поиск по имени находит клиента");
   q.value = ""; q.dispatchEvent(new trn.w.Event("input", { bubbles: true }));
   await go(trn.w, "#/client/" + aliyaLink);
-  ok(await until(() => !!$(trn.w, ".kpis")) && /Круговая/.test(text(trn.w, "main")) && /69.8 кг/.test(text(trn.w, ".kpis")) && /-1.4 кг/.test(text(trn.w, ".kpis")), "дашборд клиента: тренировки, вес 69.8 и изменение -1.4 кг");
+  ok(await until(() => !!$(trn.w, ".kpis")) && /Круговая/.test(text(trn.w, "main")) && /69.8 кг/.test(text(trn.w, ".kpis")) && /−1,4\s+кг с /.test(text(trn.w, ".kpis")), "дашборд клиента: тренировки, вес 69.8 и изменение −1,4 кг с датой");
   ok(/3 \/ 3/.test(text(trn.w, ".kpis")) && /регулярность 100%/.test(text(trn.w, ".kpis")), "3 из 3 тренировок недельной цели");
   ok(/Тренировки с подходами/.test(text(trn.w, "main")) && $$(trn.w, "details.sess").length === 1 && /Грудь и трицепс/.test(text(trn.w, "details.sess summary")), "тренер видит записанную клиентом тренировку с подходами");
   ok(/Жим гантелей лёжа/.test(text(trn.w, "details.sess")) && /8 × 60 кг/.test(text(trn.w, "details.sess")) && /6 × 62,5 кг/.test(text(trn.w, "details.sess")), "и подробности: упражнение, повторения и вес каждого подхода");
@@ -279,7 +286,7 @@ async function register(w, name, email) {
   await str.w.Account.refresh();
   await reopen(str.w, "#/profile");
   ok(await until(() => /Панель администратора/.test(text(str.w, "main")) && /Кабинет тренера/.test(text(str.w, "main"))), "человек видит в профиле панель администратора и кабинет тренера");
-  ok(/VIP · Персональный тренер/.test(text(str.w, "main .roles")) && str.w.document.getElementById("coachtab").hidden === false, "у него бейдж VIP и вкладка «Клиенты»");
+  ok(/VIP · Персональный тренер/.test(text(str.w, "main .roles")) && !str.w.document.getElementById("coachtab"), "у него бейдж VIP, вкладки «Клиенты» в меню нет, кабинет в профиле");
   click(adm.w, $(adm.w, '#ulist [data-act="admin-off"]'));
   ok(await until(() => !$(adm.w, '#ulist [data-act="admin-off"]') && !!$(adm.w, '#ulist [data-act="admin-on"]')), "«Снять администратора»");
   click(adm.w, $(adm.w, '#ulist [data-act="vip-off"]'));

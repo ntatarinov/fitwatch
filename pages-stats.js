@@ -30,7 +30,26 @@
     const goal = t.kg > 0 ? t.reps + " × " + kgTxt(t.kg) + " кг" : t.reps + " повт.";
     return `<div class="lg-goal"><b>Цель: ${goal}</b><span class="muted tiny"> · в прошлый раз ${was}${t.kind === "weight" ? ". Дошёл до 12, добавь вес" : t.kind === "easy" ? ". Было легко, добавь вес" : t.kind === "hold" ? ". Было тяжело, повтори то же" : ""}</span></div>`;
   }
-  const newSet = (FW, ex, i, base) => ({ reps: "", kg: "", hint: hintFor(FW, ex, i) || base || "" });
+  // Подсказка подхода: прошлый раз, иначе число из плана, иначе 10 (в плане может стоять «до лёгкого утомления»): так «Подход сделан» не упирается в пустое поле.
+  const newSet = (FW, ex, i, base) => ({ reps: "", kg: "", hint: hintFor(FW, ex, i) || base || "10" });
+  // «Подходы не записаны»: серые цифры в полях — подсказка плана, а не запись. Три выхода: записать как в плане, закончить без записи, вернуться.
+  // again вызывается после «Записать как в плане»: страница перерисовывается и идёт дальше.
+  function emptyFinish(FW, d, box, again) {
+    const hasPlan = d.items.some(it => it.sets.some(s => parseInt(String(s.hint || "").split("×")[0], 10) > 0));
+    box.innerHTML = `<div class="card warn" id="lempty"><b>Подходы не записаны</b><p class="muted" style="margin:6px 0 10px">Серые цифры в полях — подсказка, а не запись. ${hasPlan ? "Можно записать их как сделанные или закончить без записи подходов." : "Можно закончить без записи подходов."}</p>
+      <div class="cl-act wrap">${hasPlan ? '<button type="button" id="lplan">Записать как в плане</button>' : ""}<button type="button" class="ghost" id="lnone">Закончить без записи</button><button type="button" class="ghost" id="lback">Вернуться</button></div></div>`;
+    const plan = document.getElementById("lplan");
+    if (plan) plan.onclick = () => { FW.fillFromPlan(d); again(); };
+    document.getElementById("lnone").onclick = () => {
+      const marked = FW.closeWithoutSets(d);
+      window.FX.toast(marked ? "Тренировка закрыта, день отмечен без записи подходов" : "Тренировка закрыта без записи подходов", "check");
+      FW.go(marked ? "#/" : "#/programs");
+    };
+    document.getElementById("lback").onclick = () => { box.innerHTML = ""; };
+    reveal(box);
+  }
+  // Панель появляется внизу страницы: без прокрутки человек её не увидит и решит, что кнопка не работает.
+  const reveal = el => { if (el && el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" }); };
   const blankDraft = FW => ({ id: FW.newId(), startedAt: Date.now(), title: "Тренировка", src: null, items: [] });
   const startDay = (FW, src) => {
     const st = FW.state, d = blankDraft(FW);
@@ -78,7 +97,7 @@
     if (src && (!st.draft || !st.draft.src || st.draft.src.p !== src.p || st.draft.src.d !== src.d)) {
       if (hasData(st.draft)) {
         app.innerHTML = `<a class="back" href="#/log">← Назад</a><h1>Есть начатая тренировка</h1><div class="card"><p>У тебя уже идёт тренировка «${esc(st.draft.title)}» с записанными подходами. Что сделать?</p>
-          <div class="cl-act wrap"><a class="btn" href="#/log">Продолжить её</a><button type="button" class="ghost" id="lnew">Начать новую (старая сотрётся)</button></div></div>`;
+          <div class="cl-act wrap"><a class="btn" href="${FW.workoutHref()}">Продолжить её</a><button type="button" class="ghost" id="lnew">Начать новую (старая сотрётся)</button></div></div>`;
         document.getElementById("lnew").onclick = () => { const d = startDay(FW, src); if (d) go(d); else FW.notFound(); };
         return;
       }
@@ -113,7 +132,8 @@
         <button type="button" class="ghost icon-only" data-rm-set="${ii}:${si}" aria-label="Убрать подход ${si + 1}">${ic("x", 16)}</button></div>`).join("")}
       <button type="button" class="ghost tiny-btn" data-add-set="${ii}">+ Подход</button></div>`;
     app.innerHTML = `<a class="back" href="#/programs">← Тренировки</a>
-      <div class="card lg-bar"><label for="ltitle" class="muted tiny">Название</label><input id="ltitle" maxlength="80" value="${esc(d.title)}"><div class="lg-clock" id="lclock" role="timer" aria-label="Время тренировки">0:00</div></div>
+      <div class="card lg-bar"><label for="ltitle" class="muted tiny">Название</label><input id="ltitle" maxlength="80" value="${esc(d.title)}"><div class="lg-clock" id="lclock" role="timer" aria-label="Время тренировки">0:00</div>
+        <button type="button" class="ghost tiny-btn lg-pause" id="lpause">${d.pausedAt ? "Продолжить" : "Пауза"}</button></div>
       <div id="litems">${d.items.map(exCard).join("") || `<div class="card"><p class="muted" style="margin:0">Добавь первое упражнение.</p></div>`}</div>
       <div class="card" id="lpick" ${d.items.length ? "hidden" : ""}><label for="lsearch"><b>Добавить упражнение</b></label><input id="lsearch" type="search" placeholder="Название: жим, присед, тяга…" autocomplete="off" style="width:100%"><div id="lres" class="lg-res"></div></div>
       <button type="button" class="ghost wide" id="ladd" ${d.items.length ? "" : "hidden"}>+ Добавить упражнение</button>
@@ -123,7 +143,9 @@
       <p class="center"><button type="button" class="ghost tiny-btn" id="ldiscard">Отменить тренировку</button></p>`;
 
     const clock = document.getElementById("lclock");
-    const tick = () => { clock.textContent = S().fmtClock((Date.now() - d.startedAt) / 1000); };
+    const pauseBtn = document.getElementById("lpause");
+    const tick = () => { clock.textContent = S().fmtClock(FW.elapsed(d)); clock.classList.toggle("paused", !!d.pausedAt); pauseBtn.textContent = d.pausedAt ? "Продолжить" : "Пауза"; };
+    pauseBtn.onclick = () => { FW.togglePause(d); tick(); };
     tick(); if (timer) clearInterval(timer); timer = setInterval(() => { if (!clock.isConnected) { clearInterval(timer); timer = null; return; } tick(); }, 1000);
     const redraw = focus => { const y = window.scrollY; P.log(FW); window.scrollTo(0, y); if (focus) { const el = app.querySelector(focus); if (el && el.focus) el.focus(); } };
     const refreshSum = () => { document.getElementById("lsum").innerHTML = totalsHtml(); };
@@ -170,8 +192,8 @@
 
     // Завершение: подтверждение длительности (таймер мог идти дольше, если забыл нажать «Завершить»).
     document.getElementById("lfinish").onclick = () => {
-      if (!parsed(d).items.some(it => it.sets.some(s => s.reps > 0))) { document.getElementById("lfin").innerHTML = '<div class="card warn"><p style="margin:0">Запиши хотя бы один подход: сколько повторений сделал.</p></div>'; return; }
-      const min = Math.max(1, Math.min(600, Math.round((Date.now() - d.startedAt) / 60000)));
+      if (!parsed(d).items.some(it => it.sets.some(s => s.reps > 0))) { emptyFinish(FW, d, document.getElementById("lfin"), () => { redraw(); const b = document.getElementById("lfinish"); if (b) b.click(); }); return; }
+      const min = Math.max(1, Math.min(600, Math.round(FW.elapsed(d) / 60)));
       document.getElementById("lfin").innerHTML = `<div class="card"><b>Завершить тренировку</b><label for="lmin" class="muted">Сколько минут заняла тренировка?</label>
         <input id="lmin" type="number" inputmode="numeric" min="1" max="600" value="${min}" style="width:120px"><p class="muted tiny">По таймеру: ${min} мин. Исправь, если забыл завершить вовремя.</p>
         <div class="rpe"><span class="muted">Насколько тяжело было?</span><div class="chips" id="lrpe" role="group" aria-label="Тяжесть тренировки">${[[4, "Легко"], [7, "Нормально"], [9, "Тяжело"], [10, "На пределе"]].map(([v, l]) => `<button type="button" class="ghost" data-rpe="${v}" aria-pressed="false">${l}</button>`).join("")}</div><p class="muted tiny">Нужно для цели на следующий раз. Можно пропустить.</p></div>
@@ -187,7 +209,7 @@
         if (d.src && d.src.p === "trainer" && window.Account.assignmentDone) window.Account.assignmentDone(d.src.d, s.id);
         FW.go("#/session/" + s.id + "/new");
       };
-      document.getElementById("lmin").focus();
+      document.getElementById("lmin").focus(); reveal(document.getElementById("lfin"));
     };
     document.getElementById("ldiscard").onclick = () => { if (confirm("Отменить тренировку? Записанные подходы пропадут.")) { st.draft = null; FW.save(); FW.go("#/programs"); } };
     if (FW.stale(nav)) return;
@@ -201,20 +223,24 @@
     const v = S().volume(s), ms = S().muscleSets(s, FW.muscleOf), fresh = flag === "new";
     const muscles = Object.keys(ms).sort((a, b) => ms[b] - ms[a]);
     app.innerHTML = `<a class="back" href="#/stats">← Статистика</a>
-      ${fresh ? `<div class="celebrate"><span class="em">${ic("trophy", 54)}</span><b>Тренировка записана!</b></div>` : ""}
+      ${fresh ? `<div class="celebrate"><span class="em">${ic("trophy", 54)}</span><b>Тренировка записана!</b>${s.extra ? `<div class="muted">Записано. Баллы за сегодня уже начислены</div>` : ""}</div>` : ""}
       <h1>${esc(s.title)}</h1><p class="muted">${esc(dd(s.date))}${s.pending ? " · ждёт отправки на сервер" : ""}</p>
       <div class="kpis kpis3"><div class="card kpi"><div class="kv">${esc(S().fmtTime(s.durationSec))}</div><div class="kl">Время</div></div><div class="card kpi"><div class="kv">${v.sets}</div><div class="kl">Подходов</div></div><div class="card kpi"><div class="kv">${esc(S().fmtKg(v.tonnage))}</div><div class="kl">Поднято всего</div></div></div>
       ${s.rpe ? `<p class="muted">Тяжесть: ${s.rpe} из 10${s.rpe >= 9 ? " (тяжело)" : s.rpe <= 5 ? " (легко)" : ""}</p>` : ""}
       ${s.items.map(it => `<div class="card"><b>${esc(it.name)}</b><div class="lg-lines">${it.sets.map((x, i) => `<span class="pill">${i + 1}: ${x.kg > 0 ? x.reps + " × " + esc(String(x.kg).replace(".", ",")) + " кг" : x.reps + " повт."}</span>`).join("")}</div></div>`).join("")}
       ${muscles.length ? `<div class="card"><b>Какие мышцы работали</b><div class="tags" style="margin-top:8px">${muscles.map(m => `<span class="tag">${esc(label(m))} · ${ms[m]}</span>`).join("")}</div></div>` : ""}
       <div class="card"><b>Отправить тренеру</b><p class="muted" style="margin:6px 0 10px">Тренер получит сообщение в чате: упражнения, подходы, вес и итоги.</p><div id="lsend"></div></div>
-      <div class="cl-act wrap"><button type="button" class="ghost" id="lagain">Повторить тренировку</button><button type="button" class="ghost" id="ldel">Удалить запись</button></div>`;
+      <div class="cl-act wrap"><button type="button" class="ghost" id="lagain">Повторить тренировку</button><button type="button" class="ghost" id="ldel">Удалить тренировку</button></div>`;
     if (fresh && celebrated !== id) { celebrated = id; window.FX.celebrate(); }
     document.getElementById("lagain").onclick = () => {
       if (hasData(st.draft) && !confirm("Начатая тренировка будет заменена. Продолжить?")) return;
       st.draft = repeatOf(FW, s); FW.save(); FW.go("#/log");
     };
-    document.getElementById("ldel").onclick = () => { if (confirm("Удалить запись о тренировке? Это нельзя отменить.")) { FW.removeSession(id); FW.go("#/stats"); } };
+    document.getElementById("ldel").onclick = async () => {
+      const alone = !st.sessions.some(x => x.date === s.date && x.id !== id);
+      if (!confirm(alone ? "Удалить тренировку? Уйдут подходы, отметка дня и баллы за неё. Это нельзя отменить." : "Удалить эту запись? Другая запись за этот день останется, день и баллы тоже. Это нельзя отменить.")) return;
+      if (await FW.removeSession(id)) FW.go("#/stats"); else window.FX.toast("Нет связи с сервером, тренировка не удалена", "alert");
+    };
 
     // Отправка тренеру: нужен вход и действующий тренер; текст собирается из этой тренировки.
     const box = document.getElementById("lsend"), acc = window.Account;
@@ -243,20 +269,21 @@
     const labels = Object.fromEntries(C().MUSCLES.map(m => [m.id, m.label]));
     const levels = {}; Object.keys(sum.byMuscle).forEach(m => { levels[m] = sum.byMuscle[m].level; });
     const counts = S0.levelCounts(sum.byMuscle), keys = Object.keys(sum.byMuscle).sort((a, b) => sum.byMuscle[b].sets - sum.byMuscle[a].sets);
-    const hist = st.sessions.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (a.startedAt || "") < (b.startedAt || "") ? 1 : -1)).slice(0, 20);
-    const tabs = [["week", "Неделя"], ["month", "Месяц"], ["year", "Год"], ["all", "Всё"]].map(([v, l]) => `<a class="seg-b ${per === v ? "on" : ""}" href="#/stats/${v}" aria-current="${per === v}"><b>${l}</b></a>`).join("");
-    const empty = !st.sessions.length && !sum.marks;
+    // Последние тренировки: и записи с подходами, и дни, отмеченные без записи.
+    const hist = st.sessions.map(s => ({ s, date: s.date, at: s.startedAt || "" })).concat(st.log.filter(l => !st.sessions.some(s => s.date === l.date)).map(l => ({ l, date: l.date, at: "" })))
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.at < b.at ? 1 : -1)).slice(0, 20);
+    const tabs = [["week", "7 дней"], ["month", "30 дней"], ["year", "Год"], ["all", "Всё"]].map(([v, l]) => `<a class="seg-b ${per === v ? "on" : ""}" href="#/stats/${v}" aria-current="${per === v}"><b>${l}</b></a>`).join("");
+    const empty = !st.sessions.length && !st.log.length;
     const adv = per === "week" || per === "month" ? S0.coachAdvice(sum.byMuscle, label) : [];
     const advHtml = adv.length ? `<div class="card coach-note"><b>${ic("bulb", 18)} Совет тренера</b>${adv.map(a => `<p>${esc(a.text)} <a href="#/library/${esc(a.muscle)}">Упражнения</a></p>`).join("")}<p class="muted tiny" style="margin:0">Считается по записанным и отмеченным тренировкам этого периода, это ориентир.</p></div>` : "";
-    app.innerHTML = `<a class="back" href="#/programs">← Тренировки</a><h1>Статистика</h1>${P.ideaChips(["N1"])}
-      <div class="seg stat-tabs" role="navigation" aria-label="Период">${tabs}</div>
-      <div class="kpis kpis3"><div class="card kpi"><div class="kv">${sum.workouts}</div><div class="kl">Тренировок</div></div><div class="card kpi"><div class="kv">${sum.seconds ? esc(S0.fmtTime(sum.seconds)) : "—"}</div><div class="kl">Время</div></div><div class="card kpi"><div class="kv">${sum.tonnage ? esc(S0.fmtKg(sum.tonnage)) : "—"}</div><div class="kl">Поднято всего</div></div></div>
+    app.innerHTML = `<a class="back" href="#/programs">← Тренировки</a><h1>Статистика</h1><div class="seg stat-tabs" role="navigation" aria-label="Период">${tabs}</div>
+      <div class="kpis kpis3"><div class="card kpi"><div class="kv">${sum.workouts}</div><div class="kl">Тренировок</div></div><div class="card kpi"><div class="kv">${sum.seconds ? esc(S0.fmtTime(sum.seconds)) : "—"}</div><div class="kl">${sum.workouts && !sum.seconds ? "Время не записано" : "Время"}</div></div><div class="card kpi"><div class="kv">${sum.tonnage ? esc(S0.fmtKg(sum.tonnage)) : "—"}</div><div class="kl">Поднято всего</div></div></div>
       ${sum.marks ? `<p class="muted tiny">${sum.marks} из них отмечены без записи подходов: веса и времени у них нет, а нагрузка на мышцы посчитана примерно по программе или по твоей отметке.</p>` : ""}
       <a class="card row-link" href="#/quick"><span class="oi">${ic("check", 22)}</span><div class="rl-tx"><b>Просто отметить мышцы</b><div class="muted">Не записываешь подходы? Нажми, что тренировал: сегодня или за прошлые дни</div></div><span class="chev" aria-hidden="true">›</span></a>
-      <a class="card row-link" href="#/log"><span class="oi">${ic("dumbbell", 22)}</span><div class="rl-tx"><b>${st.draft ? "Продолжить тренировку" : "Записать тренировку"}</b><div class="muted">Подходы, повторения и вес</div></div><span class="chev" aria-hidden="true">›</span></a>
+      <a class="card row-link" href="${st.draft ? FW.workoutHref() : "#/log"}"><span class="oi">${ic("dumbbell", 22)}</span><div class="rl-tx"><b>${st.draft ? "Продолжить тренировку" : "Записать тренировку"}</b><div class="muted">Подходы, повторения и вес</div></div><span class="chev" aria-hidden="true">›</span></a>
       ${advHtml}
       ${empty ? `<div class="card"><p style="margin:0">Пока нет тренировок. Есть три способа, и подходят любые: отметь готовую программу сделанной, нажми «Просто отметить мышцы» или запиши подходы и веса. После этого здесь появятся недели, месяцы и уровни мышц.</p></div>` : `
-      <div class="card"><div class="row"><b>Уровни мышц</b><span class="muted tiny">${esc({ week: "за неделю", month: "за месяц", year: "за год", all: "за всё время" }[per])}</span></div>
+      <div class="card"><div class="row"><b>Уровни мышц</b><span class="muted tiny">${esc({ week: "за 7 дней", month: "за 30 дней", year: "за год", all: "за всё время" }[per])}</span></div>
         <div class="stat-figs">${["front", "back"].map(v => window.Body.svg(v, null, labels, { levels, compact: true, levelNames: names })).join("")}</div>
         <div class="lv-legend">${[4, 3, 2, 1].map(l => `<span class="lv-chip lv-${l}"><i></i>${esc(names[l])}: ${counts[l]}</span>`).join("")}</div>
         <p class="muted tiny" id="mcap" role="status" style="min-height:1.4em">Нажми на мышцу, чтобы увидеть подробности.</p>
@@ -265,7 +292,11 @@
       <div class="card"><b>Тренировок по неделям</b>${window.Charts.bars(weeks.map(w => ({ label: dd(w.from), value: w.workouts })), { label: "Тренировок по неделям" })}</div>
       ${keys.length ? `<div class="card"><b>Нагрузка по мышцам</b>${keys.map(m => { const x = sum.byMuscle[m], max = sum.byMuscle[keys[0]].sets; return `<div class="mrow"><span>${esc(label(m))}</span><span class="muted tiny">${x.sets} подх. · ${esc(names[x.level])}</span><div class="bar"><i class="lv-fill lv-${x.level}" style="width:${Math.round(x.sets / max * 100)}%"></i></div></div>`; }).join("")}</div>` : ""}
       <h2>Последние тренировки</h2>
-      ${hist.length ? hist.map(s => { const v = S0.volume(s); return `<a class="card row-link" href="#/session/${esc(s.id)}"><span class="oi">${ic("dumbbell", 22)}</span><div class="rl-tx"><b>${esc(s.title)}</b><div class="muted">${esc(dd(s.date))} · ${v.sets} подх. · ${esc(S0.fmtKg(v.tonnage))} · ${esc(S0.fmtTime(s.durationSec))}</div></div><span class="chev" aria-hidden="true">›</span></a>`; }).join("") : '<p class="muted">Записанных тренировок пока нет.</p>'}`}`;
+      ${hist.map(({ s, l }) => {
+        if (l) return `<div class="card row-link"><span class="oi">${ic("check", 22)}</span><div class="rl-tx"><b>${esc(FW.logTitle(l))}</b><div class="muted">${esc(dd(l.date))} · без записи подходов · время не записано</div></div></div>`;
+        const v = S0.volume(s);
+        return `<a class="card row-link" href="#/session/${esc(s.id)}"><span class="oi">${ic("dumbbell", 22)}</span><div class="rl-tx"><b>${esc(s.title)}</b><div class="muted">${esc(dd(s.date))} · ${v.sets} подх. · ${esc(S0.fmtKg(v.tonnage))} · ${esc(S0.fmtTime(s.durationSec))}</div></div><span class="chev" aria-hidden="true">›</span></a>`;
+      }).join("")}`}`;
     const cap = document.getElementById("mcap");
     if (cap) app.querySelector(".stat-figs").onkeydown = ev => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.dataset && ev.target.dataset.m) { ev.preventDefault(); ev.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } };
     if (cap) app.querySelector(".stat-figs").onclick = ev => {
@@ -310,5 +341,5 @@
     };
   };
   // Для пошагового режима (pages-go.js): те же черновик, подсказки и подсчёт, что в обычной записи.
-  P._log = { goalLine, newSet, startDay, hasData, parsed, blankDraft, lastSets, label };
+  P._log = { goalLine, newSet, startDay, hasData, parsed, blankDraft, lastSets, label, emptyFinish, reveal };
 })();
