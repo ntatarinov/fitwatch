@@ -110,7 +110,7 @@ test("формат: килограммы, тонны, время, часы:ми�
 test("сообщение тренеру: упражнения, подходы и итоги; длинное обрезается, итог остаётся", () => {
   const items = [{ ex: "bench", name: "Жим лёжа", sets: sets([8, 60], [8, 62.5], [5, 0]) }];
   const t = S.summaryText({ title: "Грудь", durationSec: 3300, items }, "12.11");
-  assert.match(t, /^Тренировка 12\.11: Грудь\nЖим лёжа: 8×60, 8×62,5, 5 повт\.\nИтого: 3 подходов, 980 кг, 55 мин\.$/);
+  assert.match(t, /^Тренировка 12\.11: Грудь\nЖим лёжа: 8×60, 8×62,5, 5 повт\.\nИтого: 3 подхода, 980 кг, 55 мин\.$/);
   const long = Array.from({ length: 60 }, (_, i) => ({ ex: "bench", name: "Упражнение номер " + i, sets: sets(...Array(12).fill([10, 20])) }));
   const lt = S.summaryText({ title: "Много", durationSec: 3600, items: long }, "");
   assert.ok(lt.length <= 2000 && /Итого: 720 подходов/.test(lt) && /…\n/.test(lt), "длина " + lt.length);
@@ -151,7 +151,7 @@ test("совет тренера: перекос, забытые ноги, мыш
   assert.deepEqual(S.coachAdvice(by({ chest: 3, quads: 2 }), lab), [], "меньше 6 подходов — молчим");
   const a = S.coachAdvice(by({ chest: 8, shoulders: 4, triceps: 3, lats: 2, biceps: 1, quads: 12, glutes: 4, abs: 4 }), lab);
   assert.equal(a[0].id, "pull");
-  assert.match(a[0].text, /3 подходов против 15/);
+  assert.match(a[0].text, /3 подхода против 15/);
   assert.equal(a[0].muscle, "lats");
   const legs = S.coachAdvice(by({ chest: 8, lats: 8, shoulders: 4, biceps: 3, quads: 2, glutes: 0, abs: 4 }), lab);
   assert.ok(legs.some(x => x.id === "legs" && x.muscle === "quads"));
@@ -159,4 +159,15 @@ test("совет тренера: перекос, забытые ноги, мыш
   const none = S.coachAdvice(by({ chest: 6, lats: 6, shoulders: 4, quads: 8 }), lab);
   assert.ok(none.some(x => x.id === "none" && /ягодицы, пресс/.test(x.text)));
   assert.deepEqual(S.coachAdvice(by({ chest: 6, lats: 6, shoulders: 4, quads: 8, glutes: 4, abs: 4 }), lab), [], "всё сбалансировано — совета нет");
+});
+
+test("аудит 2: русские формы числа подходов", () => {
+  assert.deepEqual([1, 2, 5, 11, 12, 21, 22, 25, 111, 104].map(S.nSets), ["1 подход", "2 подхода", "5 подходов", "11 подходов", "12 подходов", "21 подход", "22 подхода", "25 подходов", "111 подходов", "104 подхода"]);
+});
+
+test("аудит 2: «всё время» без записанных подходов считает неделю от первой отметки, а не сжимает всё в одну неделю", () => {
+  const log = Array.from({ length: 10 }, (_, i) => ({ date: S.dayStr(TODAY - i * 7), p: "quick", m: ["chest"] }));
+  const r = S.summarize([], log, "all", TODAY, () => [], () => ({ chest: 4 }));
+  assert.equal(r.byMuscle.chest.sets, 40);
+  assert.ok(r.byMuscle.chest.perWeek < 5, "в неделю " + r.byMuscle.chest.perWeek);
 });

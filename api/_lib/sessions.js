@@ -26,6 +26,7 @@ function install(k) {
       if (!ex || !name) throw bad("У упражнения нужны код и название");
       if (!Array.isArray(it.sets) || it.sets.length < 1 || it.sets.length > MAX_SETS_PER_ITEM) throw bad("Подходов в упражнении: от 1 до " + MAX_SETS_PER_ITEM);
       const clean = it.sets.map(s => {
+        if (!s || typeof s !== "object") throw bad("Подход: повторения от 1 до 1000, вес от 0 до 1000 кг");
         const reps = s && V.int(s.reps, 1, 1000), w = s && (s.kg === undefined || s.kg === null || s.kg === "" ? 0 : V.num(s.kg, 0, 1000));
         if (reps === null || reps === undefined || w === null || w === undefined) throw bad("Подход: повторения от 1 до 1000, вес от 0 до 1000 кг");
         return { reps, kg: w };
@@ -47,7 +48,9 @@ function install(k) {
     const u = needUser(ctx), { db } = ctx, s = parse(ctx.body);
     const day = ctx.body.day === undefined ? ctx.today : ctx.body.day, dn = V.dayNum(day);
     if (dn === null || dn > ctx.todayNum + 1 || dn < ctx.todayNum - BACK_DAYS) throw bad("Дата тренировки: не старше " + BACK_DAYS + " дней и не позже завтра");
-    const started = typeof ctx.body.startedAt === "string" && !Number.isNaN(Date.parse(ctx.body.startedAt)) ? new Date(ctx.body.startedAt).toISOString() : null;
+    // Время начала принимается только рядом с днём тренировки (±2 дня); иначе оно не нужно и база может его не принять.
+    const st = typeof ctx.body.startedAt === "string" ? Date.parse(ctx.body.startedAt) : NaN, dayMs = Date.parse(day + "T00:00:00Z");
+    const started = Number.isFinite(st) && Math.abs(st - dayMs) <= 3 * 86400000 ? new Date(st).toISOString() : null;
     const n = await db.query("SELECT count(*)::int AS n FROM workout_sessions WHERE user_id = $1 AND day = $2::date", [u.id, day]);
     const own = await db.query("SELECT user_id FROM workout_sessions WHERE id = $1", [s.id]);
     if (own.length) { // повторная отправка той же тренировки: ничего не меняем, чужой id не раскрываем

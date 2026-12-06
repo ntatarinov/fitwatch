@@ -3,7 +3,7 @@
 const TRAINER_BIO = "Назначен тренером администратором.";
 
 function install(k) {
-  const { route, HttpError, bad, needUser, V, isAdmin, isEnvAdmin } = k;
+  const { route, HttpError, bad, needUser, V, isAdmin, isEnvAdmin, envList } = k;
   const adminOnly = ctx => { const u = needUser(ctx); if (!isAdmin(u)) throw new HttpError(403, "Только для администратора"); return u; };
 
   async function loadUsers(ctx, where, params, limit) {
@@ -31,10 +31,16 @@ function install(k) {
     const role = V.oneOf(ctx.query.role || "all", ["all", "admin", "trainer", "vip", "user"]);
     if (!role) throw bad("Роль: all, admin, trainer, vip или user");
     const like = "%" + q.replace(/[\\%_]/g, c => "\\" + c) + "%";
-    const list = q ? await loadUsers(ctx, "WHERE u.display_name ILIKE $1 OR u.email ILIKE $1 OR u.telegram_username ILIKE $1", [like], 200) : await loadUsers(ctx, "", [], 200);
-    const pick = { all: () => true, admin: u => u.roles.admin, trainer: u => u.roles.trainer === "approved", vip: u => u.roles.tier !== "free",
-      user: u => !u.roles.admin && u.roles.trainer !== "approved" && u.roles.tier === "free" }[role];
-    return { status: 200, body: { items: list.filter(pick).slice(0, 50) } };
+    // Роль фильтруется в самом запросе, до LIMIT: иначе старые администраторы и тренеры не попадали в первые 200 строк.
+    // Администраторы из настроек сервера в базе не отмечены, поэтому их id передаются отдельно.
+    const envIds = (await ctx.db.query("SELECT id::text AS id FROM users WHERE telegram_id::text = ANY($1::text[]) OR lower(id::text) = ANY($2::text[])",
+      [envList("ADMIN_TELEGRAM_IDS"), envList("ADMIN_USER_IDS")])).map(r => r.id);
+    const adminSql = "(u.is_admin OR u.id::text = ANY($2::text[]))", trainerSql = "tp.status = 'approved'", vipSql = "s.tier IS NOT NULL";
+    const roleSql = { all: "TRUE", admin: adminSql, trainer: trainerSql, vip: vipSql,
+      user: `NOT ${adminSql} AND tp.status IS DISTINCT FROM 'approved' AND s.tier IS NULL` }[role];
+    const textSql = q ? "(u.display_name ILIKE $1 OR u.email ILIKE $1 OR u.telegram_username ILIKE $1)" : "($1::text IS NOT NULL)";
+    const list = await loadUsers(ctx, `WHERE ${textSql} AND ${roleSql} AND cardinality($2::text[]) >= 0`, [like, envIds], 50);
+    return { status: 200, body: { items: list } };
   });
 
   // Назначить или снять роль тренера или администратора.

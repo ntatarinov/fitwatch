@@ -58,9 +58,9 @@
     const U = window.Units, ft = window.Guide.units().height === "ft", hp = me.height ? U.heightParts(me.height) : { ft: "", in: "" };
     return `<div class="fields3 ${ft ? "f4" : ""}">
       <label class="fld"><span>Возраст</span><input name="age" type="number" inputmode="numeric" min="14" max="90" value="${me.age || ""}"></label>
-      ${ft ? `<label class="fld"><span>Рост, фт</span><input name="height" type="number" inputmode="numeric" min="3" max="7" value="${me.height ? hp.ft : ""}"></label><label class="fld"><span>дюймы</span><input name="heightIn" type="number" inputmode="numeric" min="0" max="11" value="${me.height ? hp.in : ""}"></label>`
+      ${ft ? `<label class="fld"><span>Рост, фт</span><input name="height" type="number" inputmode="numeric" min="4" max="7" value="${me.height ? hp.ft : ""}"></label><label class="fld"><span>дюймы</span><input name="heightIn" type="number" inputmode="numeric" min="0" max="11" value="${me.height ? hp.in : ""}"></label>`
         : `<label class="fld"><span>Рост, см</span><input name="height" type="number" inputmode="numeric" min="120" max="230" value="${me.height || ""}"></label>`}
-      <label class="fld"><span>Вес, ${U.weightUnit()}</span><input name="weight" type="number" inputmode="decimal" min="${Math.floor(U.weightOut(30))}" max="${Math.ceil(U.weightOut(300))}" step="0.1" value="${me.weight ? U.weightOut(me.weight) : ""}"></label></div>`;
+      <label class="fld"><span>Вес, ${U.weightUnit()}</span><input name="weight" type="number" inputmode="decimal" min="${U.weightRange().lo}" max="${U.weightRange().hi}" step="${U.weightRange().step}" value="${me.weight ? U.weightOut(me.weight) : ""}"></label></div>`;
   };
   // Те же поля обратно в метрику. Поле, которое человек не трогал, возвращает прежнее значение, а не пересчитанное туда и обратно.
   const readBodyFields = (els, me) => {
@@ -72,7 +72,7 @@
     else if (v("height") !== "") height = Number(v("height"));
     return { height, weight };
   };
-  const bodyRanges = () => { const U = window.Units, ft = window.Guide.units().height === "ft"; return { height: ft ? U.fmtHeight(120) + " до " + U.fmtHeight(230) : "от 120 до 230 см", weight: "от " + U.weightOut(30) + " до " + U.weightOut(300) + " " + U.weightUnit() }; };
+  const bodyRanges = () => { const U = window.Units, ft = window.Guide.units().height === "ft"; const hr = U.heightRangeIn(), wr = U.weightRange(), ftIn = t => Math.floor(t / 12) + "′ " + (t % 12) + "″"; return { height: ft ? "от " + ftIn(hr.lo) + " до " + ftIn(hr.hi) : "от 120 до 230 см", weight: "от " + wr.lo + " до " + wr.hi + " " + (U.weightUnit() === "фунт" ? "фунта" : U.weightUnit()) }; };
   let bodyEdit = false; // форма открыта по кнопке «Изменить»
   const bodyHint = k => ({ "пол": "укажи пол", "возраст": "возраст от 14 до 90", "рост": "рост " + bodyRanges().height, "вес": "вес " + bodyRanges().weight }[k]);
   P.bodyCard = function (FW) {

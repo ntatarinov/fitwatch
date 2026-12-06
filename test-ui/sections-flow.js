@@ -347,10 +347,10 @@ const dateStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
     ok(/Нужен файл-картинка/.test(text(h.w, ".toasts")), "не картинку выбрать нельзя");
     // единицы: фунты и футы в карточке «Мои данные»
     h.w.Guide.setUnit("weight", "lb"); h.w.Guide.setUnit("height", "ft"); await tick(60);
-    ok(/158,7/.test(text(h.w, ".bc-stats")) && /фунт/.test(text(h.w, ".bc-stats")) && /5\u2032 9\u2033/.test(text(h.w, ".bc-stats")), "в фунтах и футах: 72 кг = 158,7 фунт, 175 см = 5′ 9″");
+    ok(/159/.test(text(h.w, ".bc-stats")) && !/158,7/.test(text(h.w, ".bc-stats")) && /фунт/.test(text(h.w, ".bc-stats")) && /5\u2032 9\u2033/.test(text(h.w, ".bc-stats")), "в фунтах и футах: 72 кг = 159 фунтов (целые), 175 см = 5′ 9″");
     ok(/23,5/.test(text(h.w, ".bc-v")), "ИМТ от единиц не зависит: 23,5");
     click(h.w, $(h.w, "#bodyedit")); await tick(20);
-    ok($(h.w, '#bodyform [name="height"]').value === "5" && $(h.w, '#bodyform [name="heightIn"]').value === "9" && $(h.w, '#bodyform [name="weight"]').value === "158.7", "форма: рост 5 фт 9 дюйм, вес 158,7 фунт");
+    ok($(h.w, '#bodyform [name="height"]').value === "5" && $(h.w, '#bodyform [name="heightIn"]').value === "9" && $(h.w, '#bodyform [name="weight"]').value === "159" && $(h.w, '#bodyform [name="weight"]').step === "1" && $(h.w, '#bodyform [name="weight"]').min === "67", "форма: рост 5 фт 9 дюйм, вес 159 фунтов, шаг 1, от 67");
     $(h.w, "#bodyform").dispatchEvent(new h.w.Event("submit", { cancelable: true, bubbles: true })); await tick(40);
     const kept = JSON.parse(h.w.localStorage.getItem("fitwatch.v1")).me;
     ok(kept.weight === 72 && kept.height === 175, "сохранили, ничего не меняя: метрика осталась 72 кг и 175 см, туда-обратно значение не уплыло");

@@ -122,7 +122,7 @@
 
     const d = st.draft, save = () => FW.save();
     const volumeNow = () => S().volume(parsed(d));
-    const totalsHtml = () => { const v = volumeNow(); return `<span><b>${v.sets}</b> подходов</span><span><b>${esc(S().fmtKg(v.tonnage))}</b></span>`; };
+    const totalsHtml = () => { const v = volumeNow(); return `<span><b>${v.sets}</b> ${S().plural(v.sets, "подход", "подхода", "подходов")}</span><span><b>${esc(S().fmtKg(v.tonnage))}</b></span>`; };
     const exCard = (it, ii) => `<div class="card lg-ex" data-i="${ii}"><div class="row"><div><b>${esc(it.name)}</b><div class="muted tiny">${esc(((C().byId(it.ex) || {}).muscles || []).map(label).join(", "))}</div>${goalLine(FW, it.ex)}</div>
         <button type="button" class="ghost icon-only" data-rm-ex="${ii}" aria-label="Убрать упражнение ${esc(it.name)}">${ic("x", 16)}</button></div>
       <div class="lg-head"><span>№</span><span>Повторы</span><span>Вес, кг</span><span></span></div>
@@ -304,7 +304,7 @@
       const m = z.dataset.m, x = sum.byMuscle[m];
       app.querySelectorAll(".mz.picked").forEach(e => e.classList.remove("picked"));
       app.querySelectorAll('.mz[data-m="' + m + '"]').forEach(e => e.classList.add("picked"));
-      cap.textContent = x ? label(m) + ": " + names[x.level] + ", " + x.sets + " подходов" + (x.est ? " (из них примерно " + x.est + " по отметкам)" : "") + " (" + String(x.perWeek).replace(".", ",") + " в неделю)" : label(m) + ": нагрузки за этот период не было";
+      cap.textContent = x ? label(m) + ": " + names[x.level] + ", " + S().nSets(x.sets) + (x.est ? " (из них примерно " + x.est + " по отметкам)" : "") + " (" + String(x.perWeek).replace(".", ",") + " в неделю)" : label(m) + ": нагрузки за этот период не было";
     };
   };
 

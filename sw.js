@@ -2,7 +2,7 @@
 // Правила безопасности: запросы к /api/ и чужие адреса он не трогает вообще, ничего личного не кэширует.
 // Статика берётся сначала из сети (всегда свежая версия). Кэш — целая оболочка одной версии, записанная при установке:
 // без сети приложение открывается из неё, а не из смеси старых и новых файлов. Зависшая сеть ждёт не больше 4 секунд.
-const VERSION = "fw-1.0.14";
+const VERSION = "fw-1.0.15";
 // Тяжёлое и неизменное (3D-модель и библиотеки) хранится отдельно и не удаляется при смене версии: сначала кэш, при первой загрузке сеть.
 const STATIC = "fw-3d-2";
 const SHELL = [
@@ -23,7 +23,8 @@ self.addEventListener("activate", e => {
 });
 
 const TIMEOUT_MS = 4000;
-const fromCache = req => caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(hit => hit || (req.mode === "navigate" ? caches.match("/index.html") : null));
+// Адрес с ?v=… (сброс кэша браузера) ищется в кэше без хвоста: в оболочке файлы записаны без него, иначе без сети картинка входа не открывалась.
+const fromCache = req => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === "navigate" ? caches.match("/index.html") : null));
 
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);

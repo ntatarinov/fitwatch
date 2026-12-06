@@ -12,15 +12,21 @@
   const comma = v => String(v).replace(".", ",");
 
   // ---- вес: хранится в кг с одним знаком
-  const weightOut = (kg, u) => (cur(u).weight === "lb" ? r1(kg / LB) : r1(kg));
+  // Фунты — целые: вес хранится в кг с одним знаком (0,1 кг = 0,22 фунта), и дробные фунты не возвращались такими, как их ввели.
+  const weightOut = (kg, u) => (cur(u).weight === "lb" ? Math.round(kg / LB) : r1(kg));
   const weightIn = (v, u) => (cur(u).weight === "lb" ? r1(Number(v) * LB) : r1(Number(v)));
   const weightUnit = u => (cur(u).weight === "lb" ? "фунт" : "кг");
-  const fmtWeight = (kg, u) => comma(weightOut(kg, u)) + " " + weightUnit(u);
+  const lbWord = n => (n % 10 === 1 && n % 100 !== 11 ? "фунт" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "фунта" : "фунтов");
+  const fmtWeight = (kg, u) => { const v = weightOut(kg, u); return comma(v) + " " + (cur(u).weight === "lb" ? lbWord(Math.abs(v)) : "кг"); };
+  // Допустимый вес 30–300 кг в выбранных единицах: только значения, которые после пересчёта действительно попадают в диапазон.
+  const weightRange = u => (cur(u).weight === "lb" ? { lo: Math.ceil(30 / LB), hi: Math.floor(300 / LB), step: 1 } : { lo: 30, hi: 300, step: 0.1 });
 
   // ---- рост: хранится в целых см; в футах показывается как 5′ 9″, вводится двумя полями
   const totalIn = cm => Math.round(cm / IN);
   const heightParts = cm => { const t = totalIn(cm); return { ft: Math.floor(t / 12), in: t % 12 }; };
   const heightIn = (ft, inch) => Math.round((Number(ft) * 12 + Number(inch || 0)) * IN);
+  // Допустимый рост 120–230 см в футах: от 4′ 0″ до 7′ 6″ (крайние 3′ 11″ и 7′ 7″ дают 119 и 231 см).
+  const heightRangeIn = () => ({ lo: Math.ceil(120 / IN), hi: Math.floor(230 / IN) });
   const fmtHeight = (cm, u) => { if (cur(u).height !== "ft") return Math.round(cm) + " см"; const p = heightParts(cm); return p.ft + "′ " + p.in + "″"; };
 
   // ---- расстояние: километры в милях с одним знаком
@@ -34,7 +40,7 @@
   const measureUnit = (kind, u) => (kind === "weight" ? weightUnit(u) : cur(u).height === "ft" ? "дюйм" : "см");
   const fmtMeasure = (kind, v, u) => (kind === "weight" ? fmtWeight(v, u) : fmtHeight(v, u));
 
-  const api = { DEFAULT, OPTIONS, LABELS, LB, IN, MI, weightOut, weightIn, weightUnit, fmtWeight, heightParts, heightIn, fmtHeight, distOut, distUnit, fmtDist, measureOut, measureIn, measureUnit, fmtMeasure };
+  const api = { DEFAULT, OPTIONS, LABELS, LB, IN, MI, weightOut, weightIn, weightUnit, fmtWeight, weightRange, heightRangeIn, heightParts, heightIn, fmtHeight, distOut, distUnit, fmtDist, measureOut, measureIn, measureUnit, fmtMeasure };
   root.Units = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -207,11 +207,14 @@
     if (s.status === "offline") { app.innerHTML = "<h1>Мои данные</h1>" + offlineCard; return; }
     if (s.status === "anon") { app.innerHTML = "<h1>Мои данные</h1>" + ctaCard(FW, "История веса и роста хранится в аккаунте. Войди, чтобы вести её."); return; }
     const U = window.Units, unit = U.measureUnit(kind), conv = v => U.measureOut(kind, v);
-    const lo = kind === "weight" ? Math.floor(U.weightOut(30)) : conv(120), hi = kind === "weight" ? Math.ceil(U.weightOut(300)) : conv(230);
+    // Границы поля — только значения, которые после пересчёта в кг и см попадают в 30–300 кг и 120–230 см.
+    const ftMode = window.Guide.units().height === "ft", wr = U.weightRange(), hr = U.heightRangeIn();
+    const lo = kind === "weight" ? wr.lo : ftMode ? hr.lo : conv(120), hi = kind === "weight" ? wr.hi : ftMode ? hr.hi : conv(230);
+    const stepV = kind === "weight" ? wr.step : 1;
     app.innerHTML = `<h1>Мои данные</h1><div class="chips"><a class="pill ${kind === "weight" ? "done" : ""}" href="#/body/weight">Вес</a><a class="pill ${kind === "height" ? "done" : ""}" href="#/body/height">Рост</a></div>
       <div class="card" id="bsum"><p class="muted">Загружаю…</p></div>
       <form id="bform" class="card"><label for="bval"><b>Новый замер, ${unit}</b></label>
-        <div class="row" style="gap:8px"><input id="bval" name="value" aria-label="Значение, ${unit}" type="number" inputmode="decimal" step="0.1" min="${lo}" max="${hi}" style="flex:1" required>
+        <div class="row" style="gap:8px"><input id="bval" name="value" aria-label="Значение, ${unit}" type="number" inputmode="decimal" step="${stepV}" min="${lo}" max="${hi}" style="flex:1" required>
           <input name="day" type="date" aria-label="Дата замера" value="${FW.today()}" max="${FW.today()}" style="width:160px"></div>
         <div class="status" id="berr" role="alert"></div><button class="wide" type="submit">Сохранить замер</button></form>
       <div id="bhist"></div>

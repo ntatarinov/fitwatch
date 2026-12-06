@@ -598,7 +598,7 @@
     if (pr.ready) {
       lines.push(`Тип: ${pr.title}. ${pr.summary}`,
         `Средняя энергия ${pr.avgEnergy.toFixed(1)}/5, настроение ${pr.avgMood.toFixed(1)}/5, разброс энергии ${pr.stdEnergy.toFixed(1)}, самая долгая пауза ${pr.maxGap} дн.`,
-        `Главное препятствие: ${pr.barrier ? pr.barrier.label + " (" + pr.barrier.count + " раз)" : "не выявлено"}.`,
+        `Главное препятствие: ${pr.barrier ? pr.barrier.label + " (" + pr.barrier.count + " " + window.Stats.plural(pr.barrier.count, "раз", "раза", "раз") + ")" : "не выявлено"}.`,
         "Что поможет: " + pr.helps.join("; ") + ".");
     } else {
       lines.push(`Недостаточно данных: нужно ещё ${pr.need} отзыв(а).`);
@@ -732,7 +732,7 @@
     const kcal = window.Nutrition.sum(foodToday().map(x => x.f)).kcal;
     const min = weekMinutes().reduce((a, x) => a + x.min, 0);
     const cell = (cls, icon, v, l) => `<div class="tr-c ${cls}"><span class="tr-ic">${icon}</span><b>${v}</b><small>${l}</small></div>`;
-    return `<a class="card trio-card" href="#/stats" aria-label="Статистика: ${kcal} ккал сегодня, ${min} минут и ${weekCount()} тренировок за 7 дней"><div class="row sec-row"><b class="hd">${window.Icons.solid("bars", 30)}Статистика</b><span class="m-chev">${ic("right", 20)}</span></div>
+    return `<a class="card trio-card" href="#/stats" aria-label="Статистика: ${kcal} ккал сегодня, ${min} ${window.Stats.plural(min, "минута", "минуты", "минут")} и ${weekCount()} ${window.Stats.plural(weekCount(), "тренировка", "тренировки", "тренировок")} за 7 дней"><div class="row sec-row"><b class="hd">${window.Icons.solid("bars", 30)}Статистика</b><span class="m-chev">${ic("right", 20)}</span></div>
       <div class="trio">${cell("c-fire", window.Icons.solid("flame", 28), kcal, "Калории")}${cell("c-time", ic("clock", 28), min + " мин", "Время")}${cell("c-gold", window.Icons.solid("trophy", 28), weekCount(), "Тренировок")}</div></a>`;
   }
   // День клиента для «Моего тренера»: всё считается из его записей, цель недели из плана (без плана три тренировки).
@@ -823,7 +823,7 @@
     app.innerHTML = `<div class="greet"><div><h1>Тренировки</h1><p class="muted g-sub">Выбери программу и начни</p></div></div>
       ${hero}${tools}${linkRow("#/tabata", "clock", "Табата", "Таймер: работа, отдых, раунды", "Открыть")}${tabs}${list.length ? `<div class="progs">${list.map(card).join("")}</div>` : exList.length ? `<p class="muted kind-note">Отдельной программы этого вида пока нет. Упражнения из каталога:</p><div class="progs">${exList.map(e => `<a class="card lib-row" href="#/x/${e.id}">${exThumb(e)}<div class="rl-tx"><b>${esc(e.title)}</b><div class="muted">${esc(e.summary)}</div></div></a>`).join("")}</div>` : `<div class="card kind-empty"><b>Пока нет тренировок</b><p class="muted">В этом виде ещё нет программ и упражнений. Они появятся позже, а пока выбери другой вид или открой каталог ниже.</p></div>`}
       <div class="sec-head"><h2>${I.solid("dumbbell", 28)}Каталог</h2></div>
-      ${feat("#/library", I.solid("dumbbell", 28), "Упражнения", "Все " + window.Catalog.EXERCISES.length + " упражнения: мышцы, техника, видео", "mat")}
+      ${feat("#/library", I.solid("dumbbell", 28), "Упражнения", "Все " + window.Catalog.EXERCISES.length + " " + window.Stats.plural(window.Catalog.EXERCISES.length, "упражнение", "упражнения", "упражнений") + ": мышцы, техника, видео", "mat")}
       ${feat("#/machines", I.solid("trophy", 28), "Тренажёры", window.Machines.MACHINES.length + " тренажёров: настройка и техника", "machine")}
       ${window.Guide.show("trainers") ? `<a class="feat tier-card" href="#/premium"><div class="feat-tx"><b class="hd">${I.solid("crown", 28)}Расширенные программы</b><p>На 4–8 недель по подписке</p></div><div class="prem"><img src="img/crown.jpg" alt=""><span>Premium</span></div><span class="feat-chev">${ic("right", 20)}</span></a>` : ""}`;
     // Лента видов прокручивается вбок: выбранный вид ставим в середину, чтобы он был виден.

@@ -39,6 +39,9 @@
   }
 
   const PERIODS = { week: 7, month: 30, year: 365, all: null };
+  // Русское число: 1 подход, 3 подхода, 5 подходов (и 11–14 подходов).
+  const plural = (n, one, few, many) => { const a = Math.abs(Math.trunc(Number(n) || 0)); return a % 10 === 1 && a % 100 !== 11 ? one : [2, 3, 4].includes(a % 10) && ![12, 13, 14].includes(a % 100) ? few : many; };
+  const nSets = n => n + " " + plural(n, "подход", "подхода", "подходов");
   const inWindow = (date, todayNum, days) => { const n = dayNum(date); return n !== null && n <= todayNum && (days === null || n > todayNum - days); };
   // Тренировка — это день с тренировкой, как на сервере: вторая запись за день дополняет его, а не считается отдельно. Даты по порядку.
   const workoutDays = (sessions, log) => [...new Set((sessions || []).concat(log || []).map(x => x && x.date).filter(d => dayNum(d) !== null))].sort();
@@ -62,7 +65,8 @@
     // Длина периода для «подходов в неделю»: у «всего» это время от первой тренировки (не меньше недели).
     let span = days;
     if (days === null) {
-      const first = ss.map(s => dayNum(s.date)).filter(n => n !== null).sort((a, b) => a - b)[0];
+      // Первая тренировка — по записанным подходам и по отметкам программ: иначе без записей окно сжималось до недели и уровень завышался.
+      const first = ss.concat(lg).map(s => dayNum(s && s.date)).filter(n => n !== null).sort((a, b) => a - b)[0];
       span = first === undefined ? 7 : Math.max(7, todayNum - first + 1);
     }
     const weeks = Math.max(1, span / 7);
@@ -108,9 +112,9 @@
     Object.keys(GROUPS).forEach(k => { g[k] = GROUPS[k].reduce((a, m) => a + (by[m] ? by[m].sets : 0), 0); });
     const upper = g.push + g.pull, total = upper + g.legs + g.core, out = [];
     if (total < 6) return out;
-    if (g.push >= 6 && g.pull < g.push * 0.5) out.push({ id: "pull", muscle: "lats", text: "Спину и бицепс ты нагружаешь меньше чем вдвое по сравнению с грудью, плечами и трицепсом (" + g.pull + " подходов против " + g.push + "). Такой перекос тянет плечи вперёд. Добавь тяги." });
-    else if (g.pull >= 6 && g.push < g.pull * 0.5) out.push({ id: "push", muscle: "chest", text: "Грудь, плечи и трицепс заметно отстают от спины (" + g.push + " подходов против " + g.pull + "). Добавь жимы." });
-    if (upper >= 9 && g.legs < upper / 3) out.push({ id: "legs", muscle: "quads", text: "Ноги почти не работали: " + g.legs + " подходов против " + upper + " на верх тела. Это самые большие мышцы, добавь приседания или ягодичный мост." });
+    if (g.push >= 6 && g.pull < g.push * 0.5) out.push({ id: "pull", muscle: "lats", text: "Спину и бицепс ты нагружаешь меньше чем вдвое по сравнению с грудью, плечами и трицепсом (" + nSets(g.pull) + " против " + g.push + "). Такой перекос тянет плечи вперёд. Добавь тяги." });
+    else if (g.pull >= 6 && g.push < g.pull * 0.5) out.push({ id: "push", muscle: "chest", text: "Грудь, плечи и трицепс заметно отстают от спины (" + nSets(g.push) + " против " + g.pull + "). Добавь жимы." });
+    if (upper >= 9 && g.legs < upper / 3) out.push({ id: "legs", muscle: "quads", text: "Ноги почти не работали: " + nSets(g.legs) + " против " + upper + " на верх тела. Это самые большие мышцы, добавь приседания или ягодичный мост." });
     const none = ["chest", "lats", "shoulders", "quads", "glutes", "abs"].filter(m => !(by[m] && by[m].sets > 0));
     if (none.length && out.length < 2) out.push({ id: "none", muscle: none[0], text: "За этот период нет нагрузки на: " + none.map(m => (labelOf ? labelOf(m) : m).toLowerCase()).join(", ") + ". Поставь их в следующую тренировку." });
     return out.slice(0, 2);
@@ -136,7 +140,10 @@
     return { delta: Math.round((num(items[items.length - 1].value) - num(items[0].value)) * 10) / 10, since: items[0].day };
   }
   // «−2,1 кг с 27 сентября»
-  const fmtChange = (delta, unit, since) => (delta > 0 ? "+" : delta < 0 ? "−" : "") + String(Math.abs(num(delta))).replace(".", ",") + nbsp + unit + " с " + fmtDay(since);
+  // Фунты и дюймы склоняются по числу («−3 фунта», «+5 дюймов»); дробное число берёт форму «фунта».
+  const DECL = { "фунт": ["фунт", "фунта", "фунтов"], "дюйм": ["дюйм", "дюйма", "дюймов"] };
+  const unitFor = (v, unit) => { const d = DECL[unit], a = Math.abs(num(v)); return !d ? unit : Number.isInteger(a) ? plural(a, d[0], d[1], d[2]) : d[1]; };
+  const fmtChange = (delta, unit, since) => (delta > 0 ? "+" : delta < 0 ? "−" : "") + String(Math.abs(num(delta))).replace(".", ",") + nbsp + unitFor(delta, unit) + " с " + fmtDay(since);
   const fmtClock = sec => { const s = Math.max(0, Math.floor(num(sec))), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0"); };
 
   // Короткая запись для сообщения тренеру: упражнения с подходами и итоги.
@@ -146,14 +153,14 @@
       const ss = setsOf(it);
       if (ss.length) lines.push(it.name + ": " + ss.map(s => (num(s.kg) > 0 ? s.reps + "×" + num(s.kg).toString().replace(".", ",") : s.reps + " повт.")).join(", "));
     });
-    const tail = "\nИтого: " + v.sets + " подходов, " + fmtKg(v.tonnage).replace(nbsp, " ") + ", " + fmtTime(session.durationSec).replace(/\u00A0/g, " ") + (session.rpe ? ", тяжесть " + session.rpe + " из 10" : "") + ".";
+    const tail = "\nИтого: " + nSets(v.sets) + ", " + fmtKg(v.tonnage).replace(nbsp, " ") + ", " + fmtTime(session.durationSec).replace(/\u00A0/g, " ") + (session.rpe ? ", тяжесть " + session.rpe + " из 10" : "") + ".";
     let body = "Тренировка" + (dateLabel ? " " + dateLabel : "") + ": " + session.title + "\n" + lines.join("\n");
     // Сообщение тренеру не длиннее 2000 символов: длинный список упражнений обрезается, итог остаётся.
     if (body.length + tail.length > 1990) body = body.slice(0, 1990 - tail.length - 2).replace(/\n[^\n]*$/, "") + "\n…";
     return body + tail;
   }
 
-  const api = { LEVELS, levelFor, dayNum, dayStr, volume, muscleSets, workoutDays, summarize, levelCounts, weekly, fmtKg, fmtTime, fmtDay, change, fmtChange, fmtClock, summaryText, nextTarget, coachAdvice, PERIODS };
+  const api = { plural, nSets, LEVELS, levelFor, dayNum, dayStr, volume, muscleSets, workoutDays, summarize, levelCounts, weekly, fmtKg, fmtTime, fmtDay, change, fmtChange, fmtClock, summaryText, nextTarget, coachAdvice, PERIODS };
   root.Stats = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

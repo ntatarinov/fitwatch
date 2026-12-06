@@ -85,6 +85,13 @@ async function tooMany(db, keys, limit, minutes) {
   return Number(rows[0].n) >= limit;
 }
 const noteAttempt = (db, keys) => db.query("INSERT INTO login_attempts(key) SELECT unnest($1::text[])", [keys]);
+// Попытка записывается ДО проверки: параллельные запросы видят друг друга и не обходят лимит. Возвращает метки строк,
+// чтобы успешный вход или отказ по лимиту можно было убрать из счёта.
+const claimAttempt = async (db, keys) => (await db.query("INSERT INTO login_attempts(key) SELECT unnest($1::text[]) RETURNING ctid::text AS t", [keys])).map(r => r.t);
+const dropAttempt = (db, tids) => tids.length ? db.query("DELETE FROM login_attempts WHERE ctid = ANY($1::tid[])", [tids]) : null;
+// Настоящий хэш для неизвестной почты: проверка идёт столько же, сколько для существующей, и время не выдаёт, кто зарегистрирован.
+let dummyHash = null;
+const dummy = () => dummyHash || (dummyHash = S.hashPassword(require("crypto").randomBytes(18).toString("base64")));
 
 // ---- профиль ----
 const PROFILE_COLS = ["goal", "level", "days", "minutes", "place", "limits", "sex", "age", "height_cm", "weight_kg"];
@@ -133,8 +140,8 @@ route("POST", "/api/auth/register", async ctx => {
   if (!email) throw bad("Проверьте электронную почту");
   if (!name) throw bad("Имя: от 2 до 30 символов");
   if (pw.length < 8 || pw.length > 128) throw bad("Пароль: от 8 до 128 символов");
-  if (await tooMany(db, ["reg:" + ip], 20, 60)) throw new HttpError(429, "Слишком много попыток, подождите");
-  await noteAttempt(db, ["reg:" + ip]);
+  const mine = await claimAttempt(db, ["reg:" + ip]);
+  if (await tooMany(db, ["reg:" + ip], 21, 60)) { await dropAttempt(db, mine); throw new HttpError(429, "Слишком много попыток, подождите"); }
   let rows;
   try {
     rows = await db.query("INSERT INTO users(email, password_hash, display_name) VALUES ($1, $2, $3) RETURNING id", [email, await S.hashPassword(pw), name]);
@@ -153,10 +160,13 @@ route("POST", "/api/auth/login", async ctx => {
   const email = V.email(body.email), pw = typeof body.password === "string" ? body.password : "";
   const keys = ["ip:" + ip].concat(email ? ["email:" + email] : []);
   // С одного адреса — 10 попыток. На одну почту со всех адресов — 50: иначе чужие неверные пароли блокировали бы хозяина почты.
-  if (await tooMany(db, ["ip:" + ip], 10, 15) || (email && await tooMany(db, ["email:" + email], 50, 15))) throw new HttpError(429, "Слишком много попыток входа, подождите 15 минут");
+  // Счёт включает эту попытку (она записана заранее), поэтому лимиты 10 и 50 проверяются как «больше».
+  const mine = await claimAttempt(db, keys);
+  if (await tooMany(db, ["ip:" + ip], 11, 15) || (email && await tooMany(db, ["email:" + email], 51, 15))) { await dropAttempt(db, mine); throw new HttpError(429, "Слишком много попыток входа, подождите 15 минут"); }
   const rows = email ? await db.query("SELECT id, password_hash, display_name, role, rating_opt_in FROM users WHERE email = $1", [email]) : [];
-  const ok = rows.length ? await S.verifyPassword(pw, rows[0].password_hash) : (await S.verifyPassword(pw, "x"), false);
-  if (!ok) { await noteAttempt(db, keys); throw new HttpError(401, "Неверная почта или пароль"); }
+  const ok = rows.length ? await S.verifyPassword(pw, rows[0].password_hash) : (await S.verifyPassword(pw, await dummy()), false);
+  if (!ok) throw new HttpError(401, "Неверная почта или пароль");
+  await dropAttempt(db, mine);
   const u = rows[0], token = await createSession(db, u.id);
   return { status: 200, body: { user: { email, name: u.display_name, role: u.role, ratingOptIn: !!u.rating_opt_in } }, cookies: [S.sessionCookie(token, { secure: ctx.secure })] };
 });
@@ -244,7 +254,7 @@ function parseWorkout(w) {
   const program = V.slug(w.program), dayId = V.slug(w.dayId);
   if (!day || !program || !dayId) return null;
   let title = null;
-  if (w.title !== undefined && w.title !== null) { title = V.str(String(w.title), 1, 80); if (!title) return null; }
+  if (w.title !== undefined && w.title !== null) { title = typeof w.title === "string" ? V.str(w.title, 1, 80) : null; if (!title) return null; }
   return { day, program, dayId, title };
 }
 
@@ -318,7 +328,7 @@ route("GET", "/api/leaderboard", async ctx => {
 });
 
 // ---- тарифы и тренеры (отдельные модули, общий набор помощников) ----
-const kit = { route, HttpError, bad, needUser, V, S, tierOf, TIER_RANK, isAdmin, isEnvAdmin, createSession, tooMany, noteAttempt };
+const kit = { route, HttpError, bad, needUser, V, S, tierOf, TIER_RANK, isAdmin, isEnvAdmin, envList, createSession, tooMany, noteAttempt };
 require("./telegram").install(kit);
 require("./subscriptions").install(kit);
 require("./trainers").install(kit);
@@ -359,7 +369,7 @@ async function handle(req, opts) {
     if (e instanceof HttpError) return out(e.status, { error: e.message });
     if (e && e.code === "NO_DB") return out(503, { error: "Сервер данных ещё не подключён" });
     // Ошибки формата данных от базы (не тот тип, вне диапазона, нарушено ограничение, недопустимый символ) — это неверный запрос, а не сбой сервера.
-    if (e && ["22P02", "22003", "23514", "22021", "22001"].includes(e.code)) return out(400, { error: "Неверные данные" });
+    if (e && ["22P02", "22003", "23514", "22021", "22001", "22007", "22008", "22009"].includes(e.code)) return out(400, { error: "Неверные данные" });
     console.error("api error:", e && e.message);
     return out(500, { error: "Ошибка сервера" });
   }

@@ -24,7 +24,7 @@ function install(k) {
 
   // ---- заявка тренера ----
   route("POST", "/api/trainer/apply", async ctx => {
-    const u = needUser(ctx), bio = V.str(ctx.body.bio, 20, 1000), spec = ctx.body.specialties === undefined ? "" : V.str(String(ctx.body.specialties), 0, 200);
+    const u = needUser(ctx), bio = V.str(ctx.body.bio, 20, 1000), spec = ctx.body.specialties === undefined || ctx.body.specialties === null ? "" : typeof ctx.body.specialties === "string" ? V.str(ctx.body.specialties, 0, 200) : null;
     if (!bio) throw bad("О себе: от 20 до 1000 символов");
     if (spec === null) throw bad("Специализация: до 200 символов");
     const r = await ctx.db.query(

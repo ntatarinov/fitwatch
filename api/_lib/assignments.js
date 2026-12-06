@@ -4,7 +4,7 @@
 const MAX_ITEMS = 12, MAX_SETS = 10, PER_DAY = 20;
 
 function install(k) {
-  const { route, HttpError, bad, needUser, V } = k;
+  const { route, HttpError, bad, needUser, V, tierOf, TIER_RANK } = k;
 
   async function needCoach(ctx) {
     const u = needUser(ctx);
@@ -39,6 +39,8 @@ function install(k) {
   route("POST", "/api/coach/clients/:id/assignments", async ctx => {
     const u = await needCoach(ctx), l = await myLink(ctx, u.id, ctx.params[0]);
     if (l.status !== "active") throw new HttpError(409, "Тренировку можно назначить, пока связь действует");
+    // Задания тренера, как и переписка, входят в подписку клиента «Персональный тренер».
+    if (TIER_RANK[(await tierOf(ctx.db, l.client_id)).tier] < TIER_RANK.personal) throw new HttpError(403, "У клиента закончилась подписка «Персональный тренер»");
     const a = parse(ctx.body);
     const n = await ctx.db.query("SELECT count(*)::int AS n FROM trainer_assignments WHERE link_id = $1 AND created_at > now() - interval '1 day'", [l.id]);
     if (Number(n[0].n) >= PER_DAY) throw new HttpError(429, "Сегодня назначено слишком много тренировок");
@@ -70,7 +72,7 @@ function install(k) {
     const u = needUser(ctx);
     const sid = ctx.body && ctx.body.sessionId;
     const session = typeof sid === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sid) ? sid.toLowerCase() : null;
-    const r = await ctx.db.query("UPDATE trainer_assignments SET status = 'done', done_at = now(), session_id = $3 WHERE id = $1 AND client_id = $2 AND status = 'new' RETURNING id", [Number(ctx.params[0]) || 0, u.id, session]);
+    const r = await ctx.db.query("UPDATE trainer_assignments SET status = 'done', done_at = now(), session_id = $3 WHERE id = $1 AND client_id = $2 AND status = 'new' AND EXISTS (SELECT 1 FROM trainer_links l WHERE l.id = trainer_assignments.link_id AND l.status = 'active') RETURNING id", [Number(ctx.params[0]) || 0, u.id, session]);
     if (!r.length) throw new HttpError(404, "Не найдено или уже выполнено");
     return { status: 200, body: { ok: true } };
   });

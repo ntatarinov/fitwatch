@@ -63,16 +63,16 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok($$(w, ".lg-ex").length === 1 && $$(w, ".lg-set").length === 1, "упражнение добавлено с одним подходом: " + exName);
     const inp = (s, f) => $(w, `[data-i="0"][data-s="${s}"][data-f="${f}"]`);
     type(w, inp(0, "reps"), "8"); type(w, inp(0, "kg"), "60");
-    ok(/1 подходов/.test(text(w, "#lsum")) && /480 кг/.test(text(w, "#lsum")), "итог под руками считается сразу: 1 подход, 480 кг");
+    ok(/1 подход(?![а-я])/.test(text(w, "#lsum")) && !/подходов/.test(text(w, "#lsum")) && /480 кг/.test(text(w, "#lsum")), "итог под руками считается сразу: 1 подход, 480 кг");
     click(w, $(w, '[data-add-set="0"]')); await tick(10);
     ok($$(w, ".lg-set").length === 2 && inp(1, "reps").getAttribute("placeholder") === "8" && inp(1, "kg").getAttribute("placeholder") === "60", "новый подход подсказывает значения предыдущего (8 × 60)");
     type(w, inp(1, "reps"), "8"); type(w, inp(1, "kg"), "62,5");
     click(w, $(w, '[data-add-set="0"]')); await tick(10);
     type(w, inp(2, "reps"), "6x"); type(w, inp(2, "kg"), "60.55");
     ok(inp(2, "reps").value === "6" && inp(2, "kg").value === "60.5", "в поля попадают только цифры: «6x» → 6, «60.55» → 60.5");
-    ok(/3 подходов/.test(text(w, "#lsum")) && /1 280 кг|1,3 т/.test(text(w, "#lsum")), "итог: 3 подхода: " + text(w, "#lsum"));
+    ok(/3 подхода/.test(text(w, "#lsum")) && /1 280 кг|1,3 т/.test(text(w, "#lsum")), "итог: 3 подхода: " + text(w, "#lsum"));
     click(w, $(w, '[data-rm-set="0:2"]')); await tick(10);
-    ok($$(w, ".lg-set").length === 2 && /2 подходов/.test(text(w, "#lsum")), "лишний подход убран, итог пересчитан");
+    ok($$(w, ".lg-set").length === 2 && /2 подхода/.test(text(w, "#lsum")), "лишний подход убран, итог пересчитан");
     type(w, $(w, "#ltitle"), "Грудь и трицепс");
     // сохранение без подходов не проходит
     const empty = boot({}); await tick(60); await go(empty.w, "#/log"); click(empty.w, $(empty.w, "#lblank")); await tick(10);
@@ -123,7 +123,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(/Дерево: \d/.test(text(w, ".lv-legend")) && /Золото: 0/.test(text(w, ".lv-legend")), "легенда уровней со счётчиками");
     const mz = $$(w, ".stat-figs .mz.lv-1")[0];
     click(w, mz);
-    ok(/Дерево, \d+ подходов/.test(text(w, "#mcap")) && $$(w, ".mz.picked").length >= 1, "нажатие на мышцу: уровень и число подходов");
+    ok(/Дерево, \d+ подход(а|ов)?/.test(text(w, "#mcap")) && $$(w, ".mz.picked").length >= 1, "нажатие на мышцу: уровень и число подходов");
     click(w, $(w, '.stat-figs .mz[data-m="calves"]'));
     ok(/нагрузки за этот период не было/.test(text(w, "#mcap")), "у не работавшей мышцы честно сказано, что нагрузки не было");
     ok(/Грудь и трицепс/.test(text(w, "main")) && $$(w, 'main a[href^="#/session/"]:not(.back)').length === 1, "в истории есть эта тренировка со ссылкой");
@@ -151,7 +151,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     const b = boot({ state: saved }); await tick(60);
     ok(/Продолжить тренировку/.test(text(b.w, "main")), "после перезагрузки на главной «Продолжить тренировку»");
     await go(b.w, "#/log");
-    ok($(b.w, '[data-i="0"][data-s="0"][data-f="reps"]').value === "12" && $(b.w, '[data-i="0"][data-s="0"][data-f="kg"]').value === "100" && /1 подходов/.test(text(b.w, "#lsum")), "введённые значения на месте");
+    ok($(b.w, '[data-i="0"][data-s="0"][data-f="reps"]').value === "12" && $(b.w, '[data-i="0"][data-s="0"][data-f="kg"]').value === "100" && /1 подход(?![а-я])/.test(text(b.w, "#lsum")), "введённые значения на месте");
   }
 
   // 5. Из дня программы: упражнения подставлены; отметка дня и подходы — одна тренировка
@@ -193,7 +193,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok($$(w, ".mz.lv-4").length >= 2, "жим гантелей 32 подхода за неделю: грудь на золоте");
     ok(/Золото: [1-9]/.test(text(w, ".lv-legend")), "легенда считает золотые мышцы: " + text(w, ".lv-legend"));
     click(w, $(w, '.stat-figs .mz[data-m="chest"]'));
-    ok(/Грудь: Золото, 32 подходов \(32 в неделю\)/.test(text(w, "#mcap")), "подпись: " + text(w, "#mcap"));
+    ok(/Грудь: Золото, 32 подхода \(32 в неделю\)/.test(text(w, "#mcap")), "подпись: " + text(w, "#mcap"));
     ok($$(w, ".card svg.bars").length === 2, "два графика по неделям");
     ok(/Нагрузка по мышцам/.test(text(w, "main")) && $$(w, ".mrow").length >= 4, "список нагрузки по мышцам");
     ok($$(w, 'main a[href^="#/session/"]').length === 5, "в истории пять записанных тренировок");
@@ -273,7 +273,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     await go(w, "#/session/" + UID(90), 120);
     ok(!!$(w, "#lsendbtn") && /Отправить тренеру Тренер Марат/.test(text(w, "#lsend")), "у вошедшего с тренером есть кнопка «Отправить тренеру Тренер Марат»");
     click(w, $(w, "#lsendbtn")); await tick(60);
-    ok(sent && /^Тренировка \d{2}\.\d{2}: Грудь\nЖим гантелей лёжа: 8×30, 8×32,5, 6 повт\.\nИтого: 3 подходов, 500 кг, 55 мин\.$/.test(sent.body), "в чат ушёл текст с подходами и итогом: " + JSON.stringify(sent && sent.body));
+    ok(sent && /^Тренировка \d{2}\.\d{2}: Грудь\nЖим гантелей лёжа: 8×30, 8×32,5, 6 повт\.\nИтого: 3 подхода, 500 кг, 55 мин\.$/.test(sent.body), "в чат ушёл текст с подходами и итогом: " + JSON.stringify(sent && sent.body));
     ok(/Отправлено в чат/.test(text(w, "#lsmsg")) && $(w, "#lsendbtn").disabled, "кнопка сообщает об отправке и не даёт отправить дважды");
     const none = boot({ state, routes: (m, p, b) => (p === "/api/links" ? { status: 200, body: { items: [] } } : routes(m, p, b)) }); await tick(100);
     await go(none.w, "#/session/" + UID(90), 120);

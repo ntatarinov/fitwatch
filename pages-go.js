@@ -362,7 +362,10 @@
       const plan = T.plan(st);
       run = { plan, startedAt: Date.now(), pausedAt: null, pausedMs: 0, idx: -1, beep: -1, mid: [], fired: {}, motivate: 0 };
       try { if (V) V.stop(); const sp = speech(); if (sp) sp.cancel(); } catch (e) { /* без голоса */ }
-      try { if (window.navigator && window.navigator.wakeLock) window.navigator.wakeLock.request("screen").then(l => { tbLock = l; }, () => {}); } catch (e) { /* без блокировки экрана тоже работает */ }
+      try { if (window.navigator && window.navigator.wakeLock) { const mine = run; window.navigator.wakeLock.request("screen").then(l => {
+        // Блокировку дали позже, чем человек ушёл с таймера или сбросил его: сразу отпускаем, иначе экран не гаснет.
+        if (run !== mine || !tbTimer) { try { l.release(); } catch (e) { /* экран и так погаснет */ } } else tbLock = l;
+      }, () => {}); } } catch (e) { /* без блокировки экрана тоже работает */ }
       preloadVoice();
       app.innerHTML = `<h1 class="visually-hidden">Табата</h1><div class="card tb-run" id="tbrun" data-phase="prep">
         <div class="tb-head"><div class="tb-phase" id="tbphase" aria-live="polite"></div><div class="tb-round muted" id="tbround"></div></div>

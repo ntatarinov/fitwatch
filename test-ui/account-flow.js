@@ -109,8 +109,8 @@ async function register(w, name, email, consent) {
 
   // ---- 4б. единицы: на странице замеров фунты и футы, в базе всегда кг и см ----
   a.w.Guide.setUnit("weight", "lb"); await go(a.w, "#/body/weight");
-  ok(await until(() => /177[.,]5/.test(text(a.w, "#bsum"))) && /фунт/.test(text(a.w, "#bsum")), "вес в фунтах: 80,5 кг показано как 177,5 фунт");
-  ok(/−3,3\s+фунт/.test(text(a.w, "#bsum")), "изменение −1,5 кг показано как −3,3 фунт");
+  ok(await until(() => /177/.test(text(a.w, "#bsum"))) && !/177[.,]5/.test(text(a.w, "#bsum")) && /фунт/.test(text(a.w, "#bsum")), "вес в фунтах целыми: 80,5 кг показано как 177 фунтов");
+  ok(/−3\s+фунта/.test(text(a.w, "#bsum")), "изменение −1,5 кг показано как −3 фунта: " + text(a.w, "#bsum"));
   const yday = a.w.eval("(function(){const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})()");
   await addW("180", yday);
   const stored = (await db.query("SELECT value::float AS v FROM measurements m JOIN users u ON u.id = m.user_id WHERE u.email = 'aliya@test.kz' AND m.kind = 'weight' AND m.measured_on = $1::date", [yday]))[0];
