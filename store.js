@@ -51,6 +51,7 @@
     if (g.sleep.length) out.push("записей сна: " + g.sleep.length);
     if (g.water.length) out.push("дней с водой: " + g.water.length);
     if (g.checkins.length) out.push("отзывов: " + g.checkins.length);
+    if ((g.fit || []).length) out.push("тестов формы: " + g.fit.length);
     if (g.me) out.push("цель и план");
     return out.join(", ");
   }
@@ -63,7 +64,7 @@
     a.sessions = a.sessions.concat(g.sessions.filter(s => !ids.has(s.id)));
     a.food = a.food.concat(g.food);
     a.kept = a.kept.concat(g.kept);
-    ["checkins", "sleep", "water"].forEach(k => { a[k] = oncePerDay(a[k], g[k]); });
+    ["checkins", "sleep", "water", "fit"].forEach(k => { a[k] = oncePerDay(a[k] || [], g[k] || []); });
     a.done = Object.assign({}, g.done, a.done);
     a.watched = Object.assign({}, g.watched, a.watched);
     ["me", "plan", "draft"].forEach(k => { if (!a[k]) a[k] = g[k]; });

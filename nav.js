@@ -10,7 +10,7 @@
   // Раздел по прямой ссылке, когда человек пришёл не из приложения. Помощник (trainer) держит раздел, откуда открыт, а напрямую он на Главной.
   const TABLE = {
     home: ["", "checkin", "trainer"],
-    workouts: ["programs", "p", "d", "e", "x", "library", "machines", "me", "plan", "pd", "log", "go", "session", "stats", "quick", "premium", "pp", "ppd", "tabata"],
+    workouts: ["programs", "p", "d", "e", "x", "library", "machines", "me", "plan", "pd", "log", "go", "session", "stats", "quick", "premium", "pp", "ppd", "tabata", "fit"],
     food: ["food"],
     profile: ["profile", "account", "rating", "body", "sleep", "tariffs", "admin", "ideas", "guide", "become", "trainers", "assigned", "chat", "coach", "client"],
   };
@@ -20,7 +20,7 @@
   const MAX = 30;
   // Названия экранов, на которых человек ещё не был (родитель при прямом заходе). Где был, берётся заголовок страницы.
   const NAMES = { programs: "Тренировки", p: "Программа", library: "Упражнения", machines: "Тренажёры", plan: "Мой план", me: "Моя цель", stats: "Статистика",
-    quick: "Отметка мышц", tabata: "Табата", session: "Итог тренировки", premium: "Расширенные программы", pp: "Программа", assigned: "Задания от тренера", trainers: "Мой тренер",
+    quick: "Отметка мышц", tabata: "Табата", fit: "Тест формы", session: "Итог тренировки", premium: "Расширенные программы", pp: "Программа", assigned: "Задания от тренера", trainers: "Мой тренер",
     coach: "Клиенты", client: "Карточка клиента", chat: "Чат", account: "Аккаунт", rating: "Рейтинг", body: "Мои данные", sleep: "Сон", tariffs: "Подписки",
     admin: "Администратор", ideas: "Идеи команды", guide: "Как пользоваться", checkin: "Отзыв", become: "Я тренер", food: "Питание" };
 

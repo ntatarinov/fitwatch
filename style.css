@@ -983,3 +983,21 @@ a.bal-row:active { opacity:.75; }
 .tb-voices { margin:4px 0 0; } .tb-run .tb-clock { margin:4px 0; }
 
 .tb-limits { margin:10px 0 0; } .tb-exrow.warn .oi { color:var(--warn, #F5A623); } .tb-warn-line { margin-top:4px; font-size:13px; line-height:1.35; color:var(--warn, #F5A623); }
+
+/* Тест формы */
+.pill.mid { background:var(--warn-soft); color:var(--warn); }
+.pill.low { background:var(--m-act-soft); color:var(--m-act); }
+.fit-test .chips { margin:8px 0; }
+.fit-in { gap:12px; align-items:flex-end; flex-wrap:wrap; }
+.fit-in .fld { flex:1; min-width:120px; }
+.fit-timer { display:flex; align-items:center; gap:10px; }
+.fit-clock { font-variant-numeric:tabular-nums; font-size:22px; font-weight:700; min-width:56px; text-align:right; }
+.fit-res { padding:10px 0; border-bottom:1px solid var(--line); }
+.fit-res:last-child { border-bottom:0; }
+.fit-res .row { align-items:baseline; }
+.fit-res .big-sm { font-size:20px; font-weight:700; white-space:nowrap; }
+.fit-res .pill { margin-top:6px; display:inline-block; }
+.fit-hist { overflow-x:auto; }
+.fit-hist table { width:100%; border-collapse:collapse; font-size:14px; }
+.fit-hist th, .fit-hist td { padding:6px 4px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+.fit-hist th:first-child, .fit-hist td:first-child { text-align:left; }
