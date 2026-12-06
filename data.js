@@ -249,6 +249,38 @@ window.PROGRAMS = [
     ],
     exercises: [],
   },
+  {
+    id: "balance50",
+    icon: "shield",
+    optional: true,
+    title: "Баланс и устойчивость 50+",
+    description: "Сила ног и равновесие по мотивам программы Отаго: в исследованиях она снижает число падений у людей старшего возраста примерно на треть. 3 раза в неделю по 20–30 минут, всё у стула или стены.",
+    catalog: ["sit_to_stand", "side_leg_raise", "calf_raise", "single_leg_stance", "tandem_stance", "tandem_walk", "sideways_walk", "backward_walk", "heel_walk", "bird_dog", "dead_bug", "glute_bridge", "cat_cow"],
+    days: [
+      { id: "d1", title: "Сила ног и равновесие", items: [
+        { ex: "sit_to_stand", sets: 2, reps: "10", rest: 60 },
+        { ex: "side_leg_raise", sets: 2, reps: "10 на ногу", rest: 45 },
+        { ex: "calf_raise", sets: 2, reps: "10–15, у опоры", rest: 45 },
+        { ex: "single_leg_stance", sets: 3, reps: "10–30 сек на ногу", rest: 30 },
+        { ex: "tandem_stance", sets: 3, reps: "10–30 сек", rest: 30 },
+      ] },
+      { id: "d2", title: "Ходьба и устойчивость", items: [
+        { ex: "tandem_walk", sets: 2, reps: "10 шагов туда и обратно", rest: 30 },
+        { ex: "sideways_walk", sets: 2, reps: "10 шагов в каждую сторону", rest: 30 },
+        { ex: "backward_walk", sets: 2, reps: "10 шагов", rest: 30 },
+        { ex: "heel_walk", sets: 2, reps: "10 шагов", rest: 30 },
+        { ex: "sit_to_stand", sets: 2, reps: "10", rest: 60 },
+      ] },
+      { id: "d3", title: "Кор и спина", items: [
+        { ex: "cat_cow", sets: 1, reps: "8 циклов", rest: 0 },
+        { ex: "bird_dog", sets: 2, reps: "8 на сторону", rest: 45 },
+        { ex: "dead_bug", sets: 2, reps: "8 на сторону", rest: 45 },
+        { ex: "glute_bridge", sets: 2, reps: "12", rest: 45 },
+        { ex: "single_leg_stance", sets: 3, reps: "10–30 сек на ногу", rest: 30 },
+      ] },
+    ],
+    exercises: [],
+  },
 ];
 
 // Какую долю ролика нужно реально посмотреть, чтобы техника считалась изученной.

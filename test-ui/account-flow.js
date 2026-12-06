@@ -116,6 +116,7 @@ async function register(w, name, email, consent) {
   const stored = (await db.query("SELECT value::float AS v FROM measurements m JOIN users u ON u.id = m.user_id WHERE u.email = 'aliya@test.kz' AND m.kind = 'weight' AND m.measured_on = $1::date", [yday]))[0];
   ok(stored && stored.v === 81.6, "введено 180 фунт, в базе 81,6 кг: " + JSON.stringify(stored));
   ok(await until(() => $$(a.w, "#bhist .card").length === 3) && /180/.test(text(a.w, "#bhist")), "в истории снова 180 фунт");
+  ok(/Средний вес за 7 дней/.test(text(a.w, "#bsum")) && /фунт/.test(text(a.w, ".wl-week")), "средний вес за неделю — в выбранных единицах: " + text(a.w, ".wl-week"));
   a.w.Guide.setUnit("height", "ft"); await go(a.w, "#/body/height");
   ok(await until(() => /69/.test(text(a.w, "#bsum"))) && /дюйм/.test(text(a.w, "#bsum")), "рост в футах: 176 см показан как 69 дюйм");
   const fh2 = $(a.w, "#bform").elements; fh2.value.value = "70"; fh2.day.value = yday; submit(a.w, $(a.w, "#bform")); await tick(120);

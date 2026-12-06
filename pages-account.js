@@ -219,6 +219,16 @@
         <div class="status" id="berr" role="alert"></div><button class="wide" type="submit">Сохранить замер</button></form>
       <div id="bhist"></div>
       <p class="muted tiny">Данные видны только вам. Фото замеров появятся позже.</p>`;
+    // Вес по неделям: среднее за 7 дней сглаживает скачки воды и соли; при цели «похудеть» — оценка темпа.
+    const weekBlock = items => {
+      const W = window.WeightLoss, wk = W.weekly(items, FW.today());
+      if (!wk) return "";
+      const pc = FW.state.me && FW.state.me.goal === "lose" ? W.pace(wk.pct) : null, tone = { 3: "done", 2: "mid", 1: "low" };
+      const delta = wk.delta === null ? "" : (wk.delta > 0 ? "+" : wk.delta < 0 ? "−" : "") + String(Math.abs(conv(wk.delta))).replace(".", ",") + " " + unit + " к прошлой неделе (" + (wk.pct > 0 ? "+" : wk.pct < 0 ? "−" : "") + String(Math.abs(wk.pct)).replace(".", ",") + " %)";
+      return `<div class="wl-week"><div class="row"><span>Средний вес за 7 дней</span><b>${String(conv(wk.avg)).replace(".", ",")} ${unit}</b></div>
+        <p class="muted tiny">${delta ? esc(delta) : "Для сравнения нужны замеры и за прошлую неделю."} Взвешивайтесь утром натощак: среднее за неделю честнее одного дня.</p>
+        ${pc ? `<p><span class="pill ${tone[pc.tone]}">${esc(pc.title)}</span> <span class="muted">${esc(pc.text)}</span></p>` : ""}</div>`;
+    };
     const draw = async () => {
       const asked = kind, r = await acc.measurements(asked);
       const sum = document.getElementById("bsum"), hist = document.getElementById("bhist");
@@ -228,7 +238,7 @@
       if (!items.length) { sum.innerHTML = `<p class="muted">Замеров пока нет. Добавь первый ниже.</p>`; hist.innerHTML = ""; return; }
       const shown = items.map(i => Object.assign({}, i, { value: conv(i.value) }));
       const last = shown[shown.length - 1].value, ch = window.Stats.change(items);
-      sum.innerHTML = `<div class="row"><div><div class="big">${last}</div><div class="muted">${unit} сейчас</div></div>${ch ? `<b>${esc(window.Stats.fmtChange(conv(ch.delta), unit, ch.since))}</b>` : ""}</div>` + window.Charts.line(shown, unit);
+      sum.innerHTML = `<div class="row"><div><div class="big">${last}</div><div class="muted">${unit} сейчас</div></div>${ch ? `<b>${esc(window.Stats.fmtChange(conv(ch.delta), unit, ch.since))}</b>` : ""}</div>` + window.Charts.line(shown, unit) + (kind === "weight" ? weekBlock(items) : "");
       hist.innerHTML = items.slice().reverse().slice(0, 30).map(i => `<div class="card row"><span>${esc(i.day)}</span><span><b>${conv(i.value)}</b> ${unit} <button class="ghost" data-del="${i.id}" aria-label="Удалить замер">${window.Icons.svg("x", 16)}</button></span></div>`).join("");
       hist.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { await acc.deleteMeasurement(b.dataset.del); await acc.refresh(); draw(); });
     };

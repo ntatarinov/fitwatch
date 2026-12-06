@@ -47,3 +47,17 @@ test("новые программы: упражнения есть в катал
     assert.ok(e && e.kind === "stretch" && e.steps.length >= 3 && e.dose, id);
   });
 });
+
+test("«Баланс и устойчивость 50+»: всё из каталога, без инвентаря и прыжков, упражнения на равновесие на время или шагами", () => {
+  const p = window.PROGRAMS.find(x => x.id === "balance50");
+  assert.ok(p && p.optional && p.days.length === 3);
+  p.days.forEach(d => d.items.forEach(i => {
+    const e = Catalog.byId(i.ex);
+    assert.ok(e && p.catalog.includes(i.ex), i.ex);
+    assert.equal(e.equipment, "none", i.ex); assert.ok(!e.intense, i.ex);
+    assert.ok(e.avoid.length === 0, i.ex + ": подходит и при ограничениях");
+  }));
+  ["single_leg_stance", "tandem_stance", "tandem_walk", "sideways_walk", "backward_walk", "heel_walk"].forEach(id => assert.equal(Catalog.byId(id).kind, "balance", id));
+  assert.ok(Catalog.byId("single_leg_stance").steps.some(s => /опор|стен|стул/.test(s)), "у опоры");
+  assert.equal(basePoints("balance50"), 20);
+});

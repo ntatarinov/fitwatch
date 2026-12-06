@@ -56,6 +56,7 @@ function ok(c, name) { n++; if (!c) { failed++; console.log("FAIL:", name); } el
     ok(/норм для планки нет/.test(text(w, '.fit-res[data-t="plank"]')), "у планки нет выдуманной нормы");
     ok(/30 раз/.test(text(w, '.fit-res[data-t="push"]')), "число с правильной формой слова: «30 раз»");
     ok(/Следующий тест/.test(text(w, "main")), "показана дата следующего теста");
+    ok(!!$(w, 'a[href="#/p/balance50"]'), "баланс ниже среднего — ссылка на программу «Баланс и устойчивость 50+»");
     ok(errors.length === 0, "без ошибок в консоли: " + errors.join(" | "));
   }
 

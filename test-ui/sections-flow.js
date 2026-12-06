@@ -156,7 +156,7 @@ const dateStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
   // 5а3. «Смотреть все»: витрина тренировок с фото
   const sh = boot(db, { hash: "#/programs" }); await tick(80);
   ok(/Тренировки/.test(text(sh.w, "h1")) && !!$(sh.w, ".hero-card .btn") && /Сегодня по плану/.test(text(sh.w, ".hero-card")), "вверху тренировка на сегодня с кнопкой");
-  ok($$(sh.w, ".prog").length === 5 && $$(sh.w, ".prog img").length === 5 && $$(sh.w, ".prog img").every(i => /^img\//.test(i.getAttribute("src"))), "все пять программ с фото");
+  ok($$(sh.w, ".prog").length === 6 && $$(sh.w, ".prog img").length === 6 && $$(sh.w, ".prog img").every(i => /^img\//.test(i.getAttribute("src"))), "все шесть программ с фото");
   ok(!!$(sh.w, 'main .tools a[href="#/me"]') && !!$(sh.w, 'main .tools a[href="#/log"]') && !!$(sh.w, 'main .tools a[href="#/stats"]'), "быстрые действия: план, запись, статистика");
   ok(!/Задания от тренера|Тренеры и чат|Нужно больше данных/.test(text(sh.w, "main")), "служебных разделов на витрине нет");
   const titles = () => $$(sh.w, ".prog b").map(e => e.textContent.trim());
@@ -169,7 +169,7 @@ const dateStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
   ok($$(sh.w, 'main .progs a[href^="#/x/"]').length === 7 && /звёздочка/.test(text(sh.w, ".progs")) && /Бёрпи/.test(text(sh.w, ".progs")) && /Марш на месте/.test(text(sh.w, ".progs")) && /Бой с тенью/.test(text(sh.w, ".progs")), "вкладка «Кардио»: кардио-упражнения из каталога, включая три без прыжков");
   ok($$(sh.w, 'main a[href="#/library"]').length === 1, "каталог на месте");
   await go(sh.w, "#/programs/нет-такого");
-  ok($$(sh.w, ".prog").length === 5, "неизвестный вид показывает все программы");
+  ok($$(sh.w, ".prog").length === 6, "неизвестный вид показывает все программы");
   await go(sh.w, "#/p/start");
   ok(!!$(sh.w, ".pg-hero img") && /Старт с нуля/.test(text(sh.w, ".pg-hero h1")) && $$(sh.w, "main .lib-row .thumb").length === 3, "страница программы: большое фото и превью упражнений");
   await go(sh.w, "#/d/start/d1");
@@ -376,11 +376,13 @@ const dateStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
     const hrefs = $$(k.w, ".pill-tabs.kind-tabs a").map(a => a.getAttribute("href"));
     ok(hrefs.join(" ") === "#/programs #/programs/strength #/programs/cardio #/programs/stretch #/programs/speed #/programs/lfk #/programs/crossfit", "переходы по видам ведут на свои адреса");
     const allCount = $$(k.w, ".progs .prog").length;
-    ok(allCount === 5, "все программы на месте: " + allCount);
-    for (const [id, name] of [["speed", "Скорость"], ["lfk", "ЛФК"], ["crossfit", "Кроссфит"]]) {
+    ok(allCount === 6, "все программы на месте: " + allCount);
+    for (const [id, name] of [["speed", "Скорость"], ["crossfit", "Кроссфит"]]) {
       await go(k.w, "#/programs/" + id); await tick(30);
       ok($(k.w, ".pill-tabs a.on").textContent.trim() === name && !!$(k.w, ".kind-empty") && /Пока нет тренировок/.test(text(k.w, ".kind-empty")) && $$(k.w, ".progs .prog").length === 0 && $$(k.w, ".lib-row").length === 0, "вид «" + name + "»: открывается, честно пусто, выдуманных тренировок нет");
     }
+    await go(k.w, "#/programs/lfk"); await tick(30);
+    ok($(k.w, ".pill-tabs a.on").textContent.trim() === "ЛФК" && $$(k.w, '.progs a.prog[href="#/p/balance50"]').length === 1 && !$(k.w, ".kind-empty"), "«ЛФК»: программа «Баланс и устойчивость 50+»");
     await go(k.w, "#/programs/strength"); await tick(30);
     ok($$(k.w, ".progs .prog").length >= 1 && !$(k.w, ".kind-empty"), "«Силовые» работают как раньше");
     await go(k.w, "#/programs/cardio"); await tick(30);

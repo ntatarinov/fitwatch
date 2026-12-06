@@ -66,7 +66,8 @@
     a.food = a.food.concat(g.food);
     a.kept = a.kept.concat(g.kept);
     a.cardio = (a.cardio || []).concat(g.cardio || []);
-    ["checkins", "sleep", "water", "fit"].forEach(k => { a[k] = oncePerDay(a[k] || [], g[k] || []); });
+    if (!a.deload && g.deload) a.deload = g.deload;
+    ["checkins", "sleep", "water", "fit", "ready"].forEach(k => { a[k] = oncePerDay(a[k] || [], g[k] || []); });
     a.done = Object.assign({}, g.done, a.done);
     a.watched = Object.assign({}, g.watched, a.watched);
     ["me", "plan", "draft"].forEach(k => { if (!a[k]) a[k] = g[k]; });

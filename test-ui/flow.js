@@ -80,7 +80,7 @@ const click = (w, el) => el.dispatchEvent(new w.MouseEvent("click", { bubbles: t
   await go(w, "#/library");
   ok($$(w, "#bodywrap .mz").length === 9 && $$(w, "#bodywrap .ml").length === 9 && /Квадрицепс/.test(text(w, "#bodywrap")), "манекен спереди: 9 мышц, у каждой подпись");
   const total = Number(/из (\d+)/.exec(text(w, "#libcount"))[1]);
-  ok(total === 46 && total === w.Catalog.EXERCISES.length, "в каталоге 46 упражнений (43 + марш, звёздочка без прыжков и бой с тенью для Табаты)");
+  ok(total === 55 && total === w.Catalog.EXERCISES.length, "в каталоге 55 упражнений (43 + 3 для Табаты + 9 на баланс и устойчивость)");
   const chest = $(w, '.mz[data-m="chest"]');
   click(w, chest);
   ok($$(w, ".mz.on").length === 1 && /Грудь/.test(text(w, ".ml.on")) && /Грудь/.test(text(w, "#musclesel")), "выбрана грудь: подсвечены мышца и подпись");

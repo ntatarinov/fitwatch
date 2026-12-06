@@ -48,8 +48,10 @@
           ${r.label ? `<span class="pill ${TONE[r.tone] || ""}">${esc(r.label)}</span>` : ""}${tr ? ` <span class="muted tiny">${TREND[tr]}, чем ${esc(fmtDay(prev.date))} (${prev.value})</span>` : ""}
           ${r.note ? `<p class="muted tiny">${esc(r.note)}</p>` : ""}</div>`;
       }).join("");
+      const weakBalance = ["balance", "chair"].some(id => Number.isFinite(last[id]) && ((F.rate(id, last[id], me) || {}).tone || 3) < 3);
       const warn = F.TESTS.some(t => Number.isFinite(last[t.id]) && (F.rate(t.id, last[t.id], me, { pushVariant: last.pushVariant }) || {}).warn);
       return `<h2>Результаты за ${esc(fmtDay(last.date))}</h2><div class="card" id="fitres">${rows}</div>
+        ${weakBalance ? `<a class="card row-link" href="#/p/balance50"><div class="rl-tx"><b>Баланс и устойчивость 50+</b><div class="muted">Программа на силу ног и равновесие: 3 раза в неделю по 20–30 минут</div></div><span class="pill">Открыть</span></a>` : ""}
         ${warn ? `<div class="card warn"><b>Есть результат, который стоит обсудить с врачом</b><p class="muted">Это не диагноз: тест простой и зависит от дня. Но если результат повторится, лучше показаться специалисту.</p></div>` : ""}`;
     };
     const history = () => {

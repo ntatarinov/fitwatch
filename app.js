@@ -20,13 +20,13 @@
   // checkins — ежедневный отзыв [{date,energy,mood,barrier,liked,disliked,idea}];
   // food — дневник питания [{date,name,kcal, p,f,c,grams,nid}] (БЖУ может не быть)
   // Только у вошедшего: kept — записи, которых сервер не принял (в счёт не идут, но и не пропадают); push — есть что перенести на сервер; meDirty — анкета ждёт отправки.
-  const fresh = () => ({ name: "Гость", done: {}, watched: {}, log: [], checkins: [], food: [], kcalGoal: window.KCAL_DEFAULT, me: null, plan: null, seen: null, lvl: 0, sleep: [], water: [], sessions: [], draft: null, kept: [], push: false, meDirty: false, fit: [], cardio: [] });
+  const fresh = () => ({ name: "Гость", done: {}, watched: {}, log: [], checkins: [], food: [], kcalGoal: window.KCAL_DEFAULT, me: null, plan: null, seen: null, lvl: 0, sleep: [], water: [], sessions: [], draft: null, kept: [], push: false, meDirty: false, fit: [], cardio: [], ready: [], deload: null });
   // Сохранённое состояние проверяется по типам: поле не того вида (после старой версии или ручной правки) заменяется пустым,
   // иначе одна ошибка ломала бы главную и профиль, где лежит кнопка сброса.
   function normalize(raw) {
     const s = fresh(), o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-    ["log", "checkins", "food", "sleep", "water", "kept", "fit", "cardio"].forEach(key => { if (Array.isArray(o[key])) s[key] = o[key].filter(isObj); });
+    ["log", "checkins", "food", "sleep", "water", "kept", "fit", "cardio", "ready"].forEach(key => { if (Array.isArray(o[key])) s[key] = o[key].filter(isObj); });
     s.push = o.push === true; s.meDirty = o.meDirty === true;
     ["done", "watched"].forEach(key => { if (isObj(o[key])) s[key] = o[key]; });
     if (typeof o.name === "string" && o.name.trim()) s.name = o.name.slice(0, 30);
@@ -37,6 +37,7 @@
     if (Number.isFinite(o.lvl)) s.lvl = o.lvl;
     if (Array.isArray(o.sessions)) s.sessions = o.sessions.map(cleanSession).filter(Boolean);
     s.draft = cleanDraft(o.draft);
+    if (typeof o.deload === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.deload)) s.deload = o.deload;
     return s;
   }
   // Тренировка с подходами из хранилища или с сервера: проверка типов и границ, лишнее отбрасывается.
@@ -816,7 +817,7 @@
 
   // Витрина тренировок («Смотреть все»): что делать сегодня, быстрые действия, программы с фото, каталог.
   // Картинка показывает тему: «Старт» дома без инвентаря, «Разбор техники» с тренером, «В поездке» в номере, бегуны на стадионе.
-  const PROGRAM_META = { start: { img: "prog-start", kind: "strength" }, errors: { img: "prog-tech", kind: "strength" }, stretch: { img: "prog-stretch", kind: "stretch" }, travel: { img: "prog-travel", kind: "strength" }, runyoga: { img: "prog-run", kind: "stretch" } };
+  const PROGRAM_META = { start: { img: "prog-start", kind: "strength" }, errors: { img: "prog-tech", kind: "strength" }, stretch: { img: "prog-stretch", kind: "stretch" }, travel: { img: "prog-travel", kind: "strength" }, runyoga: { img: "prog-run", kind: "stretch" }, balance50: { img: "tile-stretch", kind: "lfk" } };
   // Виды тренировок во вкладке «Тренировки». «Скорость», «ЛФК» и «Кроссфит» пока без программ и упражнений: страница честно об этом говорит, тренировки для заполнения не придумываются.
   // «Координация» в перечень не входит: в замечаниях это место заняло повторное «Кардио», нужно подтверждение владельца.
   const KINDS = [["", "Все"], ["strength", "Силовые"], ["cardio", "Кардио"], ["stretch", "Растяжка"], ["speed", "Скорость"], ["lfk", "ЛФК"], ["crossfit", "Кроссфит"]];
@@ -834,7 +835,7 @@
     const list = PROGRAMS.filter(p => !cur || metaOf(p).kind === cur), exList = window.Catalog.EXERCISES.filter(e => e.kind === cur);
     const feat = (href, icon, title, text, img) => `<a class="feat" href="${href}"><div class="feat-tx"><b class="hd">${icon}${title}</b><p>${text}</p></div><img src="img/${img}.jpg" alt=""><span class="feat-chev">${ic("right", 20)}</span></a>`;
     app.innerHTML = `<div class="greet"><div><h1>Тренировки</h1><p class="muted g-sub">Выбери программу и начни</p></div></div>
-      ${hero}${tools}${linkRow("#/tabata", "clock", "Табата", "Таймер: работа, отдых, раунды", "Открыть")}${linkRow("#/fit", "activity", "Тест формы", "Сила, баланс и пульс раз в 4 недели", "Пройти")}${linkRow("#/cardio", "run", "Кардио для сердца", "Пульсовые зоны и ходьба на таймере", "Открыть")}${tabs}${list.length ? `<div class="progs">${list.map(card).join("")}</div>` : exList.length ? `${cur === "cardio" ? linkRow("#/cardio", "run", "Кардио для сердца", "Японская ходьба, зона 2, интервалы 4×4", "Открыть") + '<p class="muted kind-note">Упражнения для кардио дома:</p>' : '<p class="muted kind-note">Отдельной программы этого вида пока нет. Упражнения из каталога:</p>'}<div class="progs">${exList.map(e => `<a class="card lib-row" href="#/x/${e.id}">${exThumb(e)}<div class="rl-tx"><b>${esc(e.title)}</b><div class="muted">${esc(e.summary)}</div></div></a>`).join("")}</div>` : `<div class="card kind-empty"><b>Пока нет тренировок</b><p class="muted">В этом виде ещё нет программ и упражнений. Они появятся позже, а пока выбери другой вид или открой каталог ниже.</p></div>`}
+      ${PAGES.readyCard(FW)}${PAGES.loseCard(FW)}${hero}${tools}${linkRow("#/tabata", "clock", "Табата", "Таймер: работа, отдых, раунды", "Открыть")}${linkRow("#/fit", "activity", "Тест формы", "Сила, баланс и пульс раз в 4 недели", "Пройти")}${linkRow("#/cardio", "run", "Кардио для сердца", "Пульсовые зоны и ходьба на таймере", "Открыть")}${tabs}${list.length ? `<div class="progs">${list.map(card).join("")}</div>` : exList.length ? `${cur === "cardio" ? linkRow("#/cardio", "run", "Кардио для сердца", "Японская ходьба, зона 2, интервалы 4×4", "Открыть") + '<p class="muted kind-note">Упражнения для кардио дома:</p>' : '<p class="muted kind-note">Отдельной программы этого вида пока нет. Упражнения из каталога:</p>'}<div class="progs">${exList.map(e => `<a class="card lib-row" href="#/x/${e.id}">${exThumb(e)}<div class="rl-tx"><b>${esc(e.title)}</b><div class="muted">${esc(e.summary)}</div></div></a>`).join("")}</div>` : `<div class="card kind-empty"><b>Пока нет тренировок</b><p class="muted">В этом виде ещё нет программ и упражнений. Они появятся позже, а пока выбери другой вид или открой каталог ниже.</p></div>`}
       <div class="sec-head"><h2>${I.solid("dumbbell", 28)}Каталог</h2></div>
       ${feat("#/library", I.solid("dumbbell", 28), "Упражнения", "Все " + window.Catalog.EXERCISES.length + " " + window.Stats.plural(window.Catalog.EXERCISES.length, "упражнение", "упражнения", "упражнений") + ": мышцы, техника, видео", "mat")}
       ${feat("#/machines", I.solid("trophy", 28), "Тренажёры", window.Machines.MACHINES.length + " тренажёров: настройка и техника", "machine")}
@@ -1252,6 +1253,7 @@
     else if (a === "tabata") PAGES.tabata(FW);
     else if (a === "fit") PAGES.fit(FW);
     else if (a === "cardio") PAGES.cardio(FW, b);
+    else if (a === "ready") PAGES.ready(FW);
     else if (a === "trainers") PAGES.trainers(FW);
     else if (a === "coach") PAGES.coach(FW, b);
     else if (a === "client") PAGES.clientView(FW, b);

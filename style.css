@@ -1024,3 +1024,22 @@ a.bal-row:active { opacity:.75; }
 .cr-plan li.work span:first-child { font-weight:700; }
 .cr-last { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .cr-last span { display:flex; flex-direction:column; } .cr-last b { white-space:nowrap; }
+
+/* Готовность сегодня */
+.ready-q { margin:14px 0 6px; }
+.check { display:flex; align-items:center; gap:10px; margin:14px 0 4px; font-weight:600; }
+.check input { width:20px; height:20px; accent-color:var(--accent-2); }
+.ready-res h2 { margin:0; }
+.ready-res[data-level="go"] { border-left:4px solid var(--ok); }
+.ready-res[data-level="light"] { border-left:4px solid var(--warn); }
+.ready-res[data-level="rest"] { border-left:4px solid var(--m-act); }
+.ready-res ul { padding-left:20px; margin:8px 0 12px; }
+.ready-sum .row { align-items:center; }
+.ready-sum p { margin:6px 0 0; }
+a.ready-deload { display:block; color:inherit; text-decoration:none; }
+
+/* Похудение без потери мышц */
+.lose-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
+.lose-links { display:flex; gap:16px; margin-top:10px; font-weight:600; }
+.wl-week { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.wl-week .row { align-items:baseline; }

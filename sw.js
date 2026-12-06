@@ -2,13 +2,13 @@
 // Правила безопасности: запросы к /api/ и чужие адреса он не трогает вообще, ничего личного не кэширует.
 // Статика берётся сначала из сети (всегда свежая версия). Кэш — целая оболочка одной версии, записанная при установке:
 // без сети приложение открывается из неё, а не из смеси старых и новых файлов. Зависшая сеть ждёт не больше 4 секунд.
-const VERSION = "fw-1.2.0";
+const VERSION = "fw-1.4.0";
 // Тяжёлое и неизменное (3D-модель и библиотеки) хранится отдельно и не удаляется при смене версии: сначала кэш, при первой загрузке сеть.
 const STATIC = "fw-3d-2";
 const SHELL = [
   "/", "/index.html", "/style.css", "/manifest.webmanifest",
   "/data.js", "/catalog.js", "/machines.js", "/nutrition.js", "/recipes.js", "/planner.js", "/body.js", "/body3d.js", "/ideas.js", "/achievements.js", "/fx.js", "/engine.js", "/tree.js",
-  "/photo.js", "/charts.js", "/stats.js", "/units.js", "/tabata.js", "/fitcheck.js", "/cardio.js", "/music.js", "/voice.js", "/music/manifest.json", "/voice/manifest.json", "/store.js", "/nav.js", "/icons.js", "/guide.js", "/pwa.js", "/account.js", "/pages.js", "/pages-account.js", "/pages-trainers.js", "/pages-coach.js", "/pages-stats.js", "/pages-go.js", "/pages-guide.js", "/pages-fit.js", "/pages-cardio.js", "/app.js",
+  "/photo.js", "/charts.js", "/stats.js", "/units.js", "/tabata.js", "/fitcheck.js", "/cardio.js", "/ready.js", "/weightloss.js", "/music.js", "/voice.js", "/music/manifest.json", "/voice/manifest.json", "/store.js", "/nav.js", "/icons.js", "/guide.js", "/pwa.js", "/account.js", "/pages.js", "/pages-account.js", "/pages-trainers.js", "/pages-coach.js", "/pages-stats.js", "/pages-go.js", "/pages-guide.js", "/pages-fit.js", "/pages-cardio.js", "/pages-ready.js", "/app.js",
   "/img/tile-strength.jpg", "/img/tile-cardio.jpg", "/img/tile-stretch.jpg", "/img/prog-start.jpg", "/img/prog-tech.jpg", "/img/prog-stretch.jpg", "/img/prog-run.jpg", "/img/prog-travel.jpg", "/img/machine.jpg", "/img/start-people.webp", "/img/mat.jpg", "/img/leaves.jpg", "/img/medal.jpg", "/img/cup.jpg", "/img/crown.jpg", "/img/bowl.jpg", "/img/salmon.jpg", "/img/berries.jpg", "/img/glass.jpg", "/img/leaf-food.jpg", "/img/bed.jpg", "/img/plate.jpg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-32.png",
 ];

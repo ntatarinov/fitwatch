@@ -1,11 +1,11 @@
 {
   "name": "fitwatch",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.4.0",
   "description": "FitWatch: fitness app (static site + one serverless API function, Neon Postgres)",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:ui": "node test-ui/flow.js && node test-ui/account-flow.js && node test-ui/trainer-flow.js && node test-ui/telegram-flow.js && node test-ui/guide-flow.js && node test-ui/audit-flow.js && node test-ui/log-flow.js && node test-ui/go-flow.js && node test-ui/sections-flow.js && node test-ui/logic-a.js && node test-ui/logic-b.js && node test-ui/fit-flow.js && node test-ui/cardio-flow.js"
+    "test:ui": "node test-ui/flow.js && node test-ui/account-flow.js && node test-ui/trainer-flow.js && node test-ui/telegram-flow.js && node test-ui/guide-flow.js && node test-ui/audit-flow.js && node test-ui/log-flow.js && node test-ui/go-flow.js && node test-ui/sections-flow.js && node test-ui/logic-a.js && node test-ui/logic-b.js && node test-ui/fit-flow.js && node test-ui/cardio-flow.js && node test-ui/ready-flow.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.0"
