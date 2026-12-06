@@ -165,7 +165,7 @@ const dateStr = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2
   await go(sh.w, "#/programs/strength");
   ok(titles().join("|") === "Старт с нуля|Разбор техники|В поездке", "вкладка «Силовые»: программы на силу");
   await go(sh.w, "#/programs/cardio");
-  ok($$(sh.w, ".prog").length === 0 && /Отдельной программы этого вида пока нет/.test(text(sh.w, "main")), "вкладка «Кардио»: чужих программ нет, об этом сказано");
+  ok($$(sh.w, ".prog").length === 0 && $$(sh.w, 'main a[href="#/cardio"]').length === 2 && /Упражнения для кардио дома/.test(text(sh.w, "main")), "вкладка «Кардио»: чужих программ нет, ведёт на «Кардио для сердца»");
   ok($$(sh.w, 'main .progs a[href^="#/x/"]').length === 7 && /звёздочка/.test(text(sh.w, ".progs")) && /Бёрпи/.test(text(sh.w, ".progs")) && /Марш на месте/.test(text(sh.w, ".progs")) && /Бой с тенью/.test(text(sh.w, ".progs")), "вкладка «Кардио»: кардио-упражнения из каталога, включая три без прыжков");
   ok($$(sh.w, 'main a[href="#/library"]').length === 1, "каталог на месте");
   await go(sh.w, "#/programs/нет-такого");

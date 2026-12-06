@@ -1001,3 +1001,26 @@ a.bal-row:active { opacity:.75; }
 .fit-hist table { width:100%; border-collapse:collapse; font-size:14px; }
 .fit-hist th, .fit-hist td { padding:6px 4px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
 .fit-hist th:first-child, .fit-hist td:first-child { text-align:left; }
+
+/* Кардио для сердца */
+.cardio-week .big small { font-size:15px; font-weight:600; color:var(--muted); }
+.cardio-week .bar { margin-top:10px; }
+.zones { width:100%; border-collapse:collapse; font-size:14px; margin:8px 0; }
+.zones th, .zones td { padding:8px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+.zones .zb { text-align:right; white-space:nowrap; font-weight:700; font-variant-numeric:tabular-nums; }
+.zones th:last-child { text-align:right; }
+.zones .z2 td { background:var(--accent-soft); }
+.cardio-run { text-align:center; padding:22px 16px; border-left:4px solid transparent; }
+.cardio-run[data-kind="work"] { border-left-color:var(--m-kcal); }
+.cardio-run[data-kind="easy"], .cardio-run[data-kind="warm"], .cardio-run[data-kind="cool"] { border-left-color:var(--ok); }
+.cardio-run[data-kind="done"] { border-left-color:var(--accent-2); }
+.cr-phase { font-size:24px; font-weight:800; }
+.cr-cue { margin:6px 0 10px; min-height:2.6em; }
+.cr-clock { font-size:64px; font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1; }
+.cr-bpm { font-weight:700; color:var(--accent-text); min-height:1.4em; margin-bottom:10px; }
+.cardio-run .bar { margin:8px 0; }
+.cr-plan { margin:8px 0 0; padding-left:22px; }
+.cr-plan li { padding:3px 0; } .cr-plan li span:last-child { float:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+.cr-plan li.work span:first-child { font-weight:700; }
+.cr-last { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.cr-last span { display:flex; flex-direction:column; } .cr-last b { white-space:nowrap; }

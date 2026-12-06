@@ -52,6 +52,7 @@
     if (g.water.length) out.push("дней с водой: " + g.water.length);
     if (g.checkins.length) out.push("отзывов: " + g.checkins.length);
     if ((g.fit || []).length) out.push("тестов формы: " + g.fit.length);
+    if ((g.cardio || []).length) out.push("кардио: " + g.cardio.length);
     if (g.me) out.push("цель и план");
     return out.join(", ");
   }
@@ -64,6 +65,7 @@
     a.sessions = a.sessions.concat(g.sessions.filter(s => !ids.has(s.id)));
     a.food = a.food.concat(g.food);
     a.kept = a.kept.concat(g.kept);
+    a.cardio = (a.cardio || []).concat(g.cardio || []);
     ["checkins", "sleep", "water", "fit"].forEach(k => { a[k] = oncePerDay(a[k] || [], g[k] || []); });
     a.done = Object.assign({}, g.done, a.done);
     a.watched = Object.assign({}, g.watched, a.watched);

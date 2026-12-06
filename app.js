@@ -20,13 +20,13 @@
   // checkins — ежедневный отзыв [{date,energy,mood,barrier,liked,disliked,idea}];
   // food — дневник питания [{date,name,kcal, p,f,c,grams,nid}] (БЖУ может не быть)
   // Только у вошедшего: kept — записи, которых сервер не принял (в счёт не идут, но и не пропадают); push — есть что перенести на сервер; meDirty — анкета ждёт отправки.
-  const fresh = () => ({ name: "Гость", done: {}, watched: {}, log: [], checkins: [], food: [], kcalGoal: window.KCAL_DEFAULT, me: null, plan: null, seen: null, lvl: 0, sleep: [], water: [], sessions: [], draft: null, kept: [], push: false, meDirty: false, fit: [] });
+  const fresh = () => ({ name: "Гость", done: {}, watched: {}, log: [], checkins: [], food: [], kcalGoal: window.KCAL_DEFAULT, me: null, plan: null, seen: null, lvl: 0, sleep: [], water: [], sessions: [], draft: null, kept: [], push: false, meDirty: false, fit: [], cardio: [] });
   // Сохранённое состояние проверяется по типам: поле не того вида (после старой версии или ручной правки) заменяется пустым,
   // иначе одна ошибка ломала бы главную и профиль, где лежит кнопка сброса.
   function normalize(raw) {
     const s = fresh(), o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-    ["log", "checkins", "food", "sleep", "water", "kept", "fit"].forEach(key => { if (Array.isArray(o[key])) s[key] = o[key].filter(isObj); });
+    ["log", "checkins", "food", "sleep", "water", "kept", "fit", "cardio"].forEach(key => { if (Array.isArray(o[key])) s[key] = o[key].filter(isObj); });
     s.push = o.push === true; s.meDirty = o.meDirty === true;
     ["done", "watched"].forEach(key => { if (isObj(o[key])) s[key] = o[key]; });
     if (typeof o.name === "string" && o.name.trim()) s.name = o.name.slice(0, 30);
@@ -290,6 +290,19 @@
     state.log.push(entry);
     queueWorkout(entry);
     return entry;
+  }
+  // Кардио на таймере (pages-cardio.js): минуты — в недельное время; если за день тренировки ещё нет, кардио становится тренировкой дня.
+  function cardioDone(id, title, min) {
+    const date = today(), m = Math.max(1, Math.min(300, Math.round(Number(min) || 0)));
+    state.cardio.push({ date, id, min: m });
+    let counted = false;
+    if (!state.log.some(l => l.date === date)) {
+      const entry = { date, p: "cardio", d: id, points: window.DAY_POINTS, t: ("Кардио: " + title + ", " + m + " мин").slice(0, 80) };
+      state.log.push(entry);
+      queueWorkout(entry);
+      counted = true;
+    } else save();
+    return { counted, min: m };
   }
   // На сервере у быстрой отметки есть только название: на новом устройстве мышцы для статистики берутся из него.
   const quickMuscles = t => String(t || "").split(": ").pop().split(", ").map(x => (window.Catalog.MUSCLES.find(m => m.label.toLowerCase() === x) || {}).id).filter(Boolean);
@@ -691,7 +704,7 @@
   function weekMinutes() {
     return Array.from({ length: 7 }, (_, i) => {
       const d = daysAgo(6 - i), [y, m, dd] = d.split("-").map(Number);
-      const sec = state.sessions.filter(x => x.date === d).reduce((a, x) => a + x.durationSec, 0);
+      const sec = state.sessions.filter(x => x.date === d).reduce((a, x) => a + x.durationSec, 0) + (state.cardio || []).filter(x => x.date === d).reduce((a, x) => a + (Number(x.min) || 0) * 60, 0);
       return { label: WEEKDAYS[new Date(y, m - 1, dd).getDay()], min: Math.round(sec / 60) };
     });
   }
@@ -821,7 +834,7 @@
     const list = PROGRAMS.filter(p => !cur || metaOf(p).kind === cur), exList = window.Catalog.EXERCISES.filter(e => e.kind === cur);
     const feat = (href, icon, title, text, img) => `<a class="feat" href="${href}"><div class="feat-tx"><b class="hd">${icon}${title}</b><p>${text}</p></div><img src="img/${img}.jpg" alt=""><span class="feat-chev">${ic("right", 20)}</span></a>`;
     app.innerHTML = `<div class="greet"><div><h1>Тренировки</h1><p class="muted g-sub">Выбери программу и начни</p></div></div>
-      ${hero}${tools}${linkRow("#/tabata", "clock", "Табата", "Таймер: работа, отдых, раунды", "Открыть")}${linkRow("#/fit", "activity", "Тест формы", "Сила, баланс и пульс раз в 4 недели", "Пройти")}${tabs}${list.length ? `<div class="progs">${list.map(card).join("")}</div>` : exList.length ? `<p class="muted kind-note">Отдельной программы этого вида пока нет. Упражнения из каталога:</p><div class="progs">${exList.map(e => `<a class="card lib-row" href="#/x/${e.id}">${exThumb(e)}<div class="rl-tx"><b>${esc(e.title)}</b><div class="muted">${esc(e.summary)}</div></div></a>`).join("")}</div>` : `<div class="card kind-empty"><b>Пока нет тренировок</b><p class="muted">В этом виде ещё нет программ и упражнений. Они появятся позже, а пока выбери другой вид или открой каталог ниже.</p></div>`}
+      ${hero}${tools}${linkRow("#/tabata", "clock", "Табата", "Таймер: работа, отдых, раунды", "Открыть")}${linkRow("#/fit", "activity", "Тест формы", "Сила, баланс и пульс раз в 4 недели", "Пройти")}${linkRow("#/cardio", "run", "Кардио для сердца", "Пульсовые зоны и ходьба на таймере", "Открыть")}${tabs}${list.length ? `<div class="progs">${list.map(card).join("")}</div>` : exList.length ? `${cur === "cardio" ? linkRow("#/cardio", "run", "Кардио для сердца", "Японская ходьба, зона 2, интервалы 4×4", "Открыть") + '<p class="muted kind-note">Упражнения для кардио дома:</p>' : '<p class="muted kind-note">Отдельной программы этого вида пока нет. Упражнения из каталога:</p>'}<div class="progs">${exList.map(e => `<a class="card lib-row" href="#/x/${e.id}">${exThumb(e)}<div class="rl-tx"><b>${esc(e.title)}</b><div class="muted">${esc(e.summary)}</div></div></a>`).join("")}</div>` : `<div class="card kind-empty"><b>Пока нет тренировок</b><p class="muted">В этом виде ещё нет программ и упражнений. Они появятся позже, а пока выбери другой вид или открой каталог ниже.</p></div>`}
       <div class="sec-head"><h2>${I.solid("dumbbell", 28)}Каталог</h2></div>
       ${feat("#/library", I.solid("dumbbell", 28), "Упражнения", "Все " + window.Catalog.EXERCISES.length + " " + window.Stats.plural(window.Catalog.EXERCISES.length, "упражнение", "упражнения", "упражнений") + ": мышцы, техника, видео", "mat")}
       ${feat("#/machines", I.solid("trophy", 28), "Тренажёры", window.Machines.MACHINES.length + " тренажёров: настройка и техника", "machine")}
@@ -1238,6 +1251,7 @@
     else if (a === "ppd") PAGES.premiumDay(FW, b, c);
     else if (a === "tabata") PAGES.tabata(FW);
     else if (a === "fit") PAGES.fit(FW);
+    else if (a === "cardio") PAGES.cardio(FW, b);
     else if (a === "trainers") PAGES.trainers(FW);
     else if (a === "coach") PAGES.coach(FW, b);
     else if (a === "client") PAGES.clientView(FW, b);
@@ -1272,7 +1286,7 @@
   // backHref — куда ведёт «Назад» с этого экрана; again — страница показана снова (возврат «Назад» или перерисовка на месте), её выбор не сбрасывается.
   const FW = { app, esc, today, k, get state() { return state; }, save, saveSleep, notFound, renderExercise, renderCheckin, go: h => { if (Nav.norm(h) === here()) return; swapNext = true; location.hash = h; },
     backHref: () => backOf(here(), null).h, leaveHref, again: () => again, workoutHref,
-    nav: () => navId, stale: id => id !== navId, trioHtml, clientDay, waterToday, addWater, waterGoal: WATER_GOAL, newId, finishSession, elapsed: elapsedSec, togglePause, fillFromPlan, closeWithoutSets, removeSession, removeDay, quickMark, muscleOf: muscleOfEx, markSets,
+    nav: () => navId, stale: id => id !== navId, trioHtml, clientDay, waterToday, addWater, waterGoal: WATER_GOAL, newId, finishSession, elapsed: elapsedSec, togglePause, fillFromPlan, closeWithoutSets, removeSession, removeDay, quickMark, cardioDone, muscleOf: muscleOfEx, markSets,
     points: totalPoints, streak, logTitle, setMe, setBody, flush: flushPending, guestSummary, moveGuest, forgetAccount };
   window.addEventListener("hashchange", route);
   // Приложение открыто в двух вкладках (или установленное приложение и браузер): берём свежие данные, чтобы не затереть чужие записи.
